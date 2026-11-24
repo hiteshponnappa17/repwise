@@ -47,7 +47,7 @@ type RouteHandler<T = unknown> = (
 export function createApiHandler<T = unknown>(
   handler: RouteHandler<T>,
   options: HandlerOptions = {}
-): (request: NextRequest, context?: { params?: Promise<Record<string, string>> }) => Promise<NextResponse> {
+): (request: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<NextResponse> {
   const {
     rateLimit = "moderate",
     permission = null,
@@ -55,7 +55,12 @@ export function createApiHandler<T = unknown>(
     adminOnly = false,
   } = options;
 
-  return async (request: NextRequest, routeContext?: { params?: Promise<Record<string, string>> }) => {
+  return async (
+    request: NextRequest,
+    routeContext: { params: Promise<Record<string, string>> } = {
+      params: Promise.resolve({}),
+    },
+  ) => {
     try {
       // Rate limiting
       const rateLimitResponse = withRateLimit(request, rateLimit);

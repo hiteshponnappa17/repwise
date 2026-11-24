@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-If you discover a security vulnerability in Fitness360, **please do not open a
+If you discover a security vulnerability in Rewise, **please do not open a
 public GitHub issue.** Instead, report it privately:
 
 - Use GitHub's [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability)

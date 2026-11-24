@@ -25,12 +25,12 @@ export async function waitForPostgres(maxAttempts = 30) {
     try {
       const out = runCapture("docker", [
         "exec",
-        "fitness360-pg",
+        "rewise-pg",
         "pg_isready",
         "-U",
-        "fitness360",
+        "rewise",
         "-d",
-        "fitness360",
+        "rewise",
       ]);
       if (out.includes("accepting connections")) return;
     } catch {

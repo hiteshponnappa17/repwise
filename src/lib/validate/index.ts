@@ -1,5 +1,5 @@
 /**
- * Fitness360 Validation System
+ * Rewise Validation System
  * Similar to FDK validate for Freshworks apps
  * Validates all endpoints, types, schemas, and configurations
  */
@@ -34,7 +34,7 @@ export class AppValidator {
   private results: ValidationResult[] = [];
 
   async validate(): Promise<ValidationReport> {
-    logger.info("\n🔍 Fitness360 Validation Starting...\n");
+    logger.info("\n🔍 Rewise Validation Starting...\n");
 
     // Run all validations
     await this.validateTypeScript();

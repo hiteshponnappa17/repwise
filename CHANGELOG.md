@@ -34,7 +34,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
-- Initial open-source release of Fitness360 / Gymkhana gym management platform.
+- Initial open-source release of Rewise / Gymkhana gym management platform.
 - Members, memberships, payments, billing, renewals, and overdue tracking.
 - Attendance with QR check-in.
 - Dashboard analytics and finances.

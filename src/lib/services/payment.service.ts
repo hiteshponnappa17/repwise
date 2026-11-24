@@ -16,6 +16,7 @@ import { resolveOverdueOnPayment } from "@/domains/collections/services/overdue.
 import { logAction } from "@/lib/audit-logger";
 import { createLogger } from "@/lib/logger";
 import { inferPlanFromAmount } from "./plan-inference";
+import { ensureGymPlan } from "./gym-plans";
 
 const logger = createLogger("lib-services");
 
@@ -153,6 +154,12 @@ export async function createPayment(
       throw new Error("Gym mismatch for member payment");
     }
 
+    // Resolve the plan for THIS gym before writing the payment. Plan.id is
+    // globally unique, so a fallback id like "monthly" may belong to another gym.
+    const gymPlan = planId
+      ? await ensureGymPlan(db, { gymId, planId, amount })
+      : null;
+
     const duplicateCheck = await checkDuplicatePayment(
       memberId,
       gymId,
@@ -189,7 +196,7 @@ export async function createPayment(
         receivedById: userId,
         receivedAt: dateOnly,
         paymentDate: dateOnly,
-        planId,
+        planId: gymPlan?.id,
         duration,
         notes,
         reference: reference ?? undefined,
@@ -235,9 +242,12 @@ export async function createPayment(
           /renewal/i, /admission/i, /month/i, /monthly/i, /quarterly/i, 
           /yearly/i, /annual/i, /days?$/i
         ];
-        const isInvalidPlanId = !planId || invalidPlanIdPatterns.some(p => p.test(planId));
+        // A plan already resolved for this gym is always valid — don't re-infer
+        // it (gym-scoped ids can contain words like "monthly").
+        const isInvalidPlanId =
+          !gymPlan && (!planId || invalidPlanIdPatterns.some((p) => p.test(planId)));
         
-        let resolvedPlanId = planId;
+        let resolvedPlanId = gymPlan?.id ?? planId;
         let resolvedDuration = duration;
         
         if (isInvalidPlanId) {

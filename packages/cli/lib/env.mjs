@@ -2,8 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-const DB_URL =
-  "postgresql://fitness360:fitness360@localhost:5432/fitness360";
+const DB_URL = "postgresql://rewise:rewise@localhost:5432/rewise";
 
 function secret() {
   return crypto.randomBytes(32).toString("base64");

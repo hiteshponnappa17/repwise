@@ -35,7 +35,6 @@ const PUBLIC_API_PREFIXES = [
   "/api/auth",
   "/api/health",
   "/api/inngest",
-  "/api/assistant",
   "/api/public",
 ] as const;
 
@@ -49,11 +48,7 @@ export function classifyRoute(pathname: string): ApiAuthClassValue {
   if (pathname.startsWith("/api/v1")) {
     return ApiAuthClass.API_KEY;
   }
-  if (
-    pathname.startsWith("/api/oauth") ||
-    pathname.startsWith("/api/agent/v1") ||
-    pathname.startsWith("/api/mcp")
-  ) {
+  if (pathname.startsWith("/api/oauth")) {
     return ApiAuthClass.OAUTH_BEARER;
   }
 

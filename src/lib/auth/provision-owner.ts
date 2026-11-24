@@ -3,6 +3,7 @@ import { randomBytes } from "crypto";
 import type { User } from "@prisma/client";
 import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ensureDefaultGymPlans } from "@/lib/services/gym-plans";
 
 export function normalizeAuthEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -36,12 +37,15 @@ export async function provisionOwnerAccount(
       },
     });
 
-    await tx.gym.create({
+    const gym = await tx.gym.create({
       data: {
         accountId: account.id,
         name: "My Gym",
       },
     });
+
+    // Every gym needs its own plan catalog for admissions/renewals.
+    await ensureDefaultGymPlans(tx, gym.id);
 
     return tx.user.create({
       data: {

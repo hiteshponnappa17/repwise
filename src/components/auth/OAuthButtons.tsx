@@ -1,17 +1,38 @@
 "use client";
 
-import { signIn } from "next-auth/react";
-import { useState } from "react";
+import { getProviders, signIn } from "next-auth/react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 
 type OAuthButtonsProps = {
   callbackUrl?: string;
   disabled?: boolean;
+  dividerLabel?: string;
 };
 
-export function OAuthButtons({ callbackUrl = "/dashboard", disabled }: OAuthButtonsProps) {
+export function OAuthButtons({
+  callbackUrl = "/dashboard",
+  disabled,
+  dividerLabel = "or",
+}: OAuthButtonsProps) {
   const [loadingProvider, setLoadingProvider] = useState<"google" | "github" | null>(null);
+  // Only offer providers the server actually configured (env vars set).
+  const [providers, setProviders] = useState<Record<string, unknown> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getProviders()
+      .then((available) => {
+        if (active) setProviders(available ?? {});
+      })
+      .catch(() => {
+        if (active) setProviders({});
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleOAuth = async (provider: "google" | "github") => {
     setLoadingProvider(provider);
@@ -22,36 +43,46 @@ export function OAuthButtons({ callbackUrl = "/dashboard", disabled }: OAuthButt
     }
   };
 
+  if (!providers) return null;
+  const googleEnabled = Boolean(providers.google);
+  const githubEnabled = Boolean(providers.github);
+  if (!googleEnabled && !githubEnabled) return null;
+
   return (
     <div className="space-y-3">
-      <Button
-        type="button"
-        variant="outline"
-        disabled={disabled || loadingProvider !== null}
-        onClick={() => handleOAuth("google")}
-        className="w-full h-11 bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-white"
-      >
-        {loadingProvider === "google" ? (
-          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-        ) : (
-          <GoogleIcon className="h-4 w-4 mr-2" />
-        )}
-        Continue with Google
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={disabled || loadingProvider !== null}
-        onClick={() => handleOAuth("github")}
-        className="w-full h-11 bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-white"
-      >
-        {loadingProvider === "github" ? (
-          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-        ) : (
-          <GitHubIcon className="h-4 w-4 mr-2" />
-        )}
-        Continue with GitHub
-      </Button>
+      {googleEnabled && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled || loadingProvider !== null}
+          onClick={() => handleOAuth("google")}
+          className="w-full h-11 bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-white"
+        >
+          {loadingProvider === "google" ? (
+            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+          ) : (
+            <GoogleIcon className="h-4 w-4 mr-2" />
+          )}
+          Continue with Google
+        </Button>
+      )}
+      {githubEnabled && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled || loadingProvider !== null}
+          onClick={() => handleOAuth("github")}
+          className="w-full h-11 bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-white"
+        >
+          {loadingProvider === "github" ? (
+            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+          ) : (
+            <GitHubIcon className="h-4 w-4 mr-2" />
+          )}
+          Continue with GitHub
+        </Button>
+      )}
+      <AuthDivider label={dividerLabel} />
     </div>
   );
 }

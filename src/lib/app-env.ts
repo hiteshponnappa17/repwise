@@ -29,8 +29,3 @@ export function isDevSelfHealEnabled(): boolean {
     process.env.ENABLE_DEV_SELF_HEAL === "true"
   );
 }
-
-/** Agent/MCP settings UI and /api/agent routes (playground/docs live on cloud). */
-export function isAgentApiEnabled(): boolean {
-  return process.env.ENABLE_AGENT_API === "true";
-}

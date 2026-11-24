@@ -18,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AuthDivider, OAuthButtons } from "@/components/auth/OAuthButtons";
+import { OAuthButtons } from "@/components/auth/OAuthButtons";
 import { MARKETING_SITE_URL, MARKETING_SITE_LABEL } from "@/lib/site-config";
 import {
   WHATSAPP_MARKETING_LINE,
@@ -127,8 +127,11 @@ function SignupForm() {
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-8">
-              <OAuthButtons callbackUrl={callbackUrl} disabled={isLoading} />
-              <AuthDivider label="or sign up with email" />
+              <OAuthButtons
+                callbackUrl={callbackUrl}
+                disabled={isLoading}
+                dividerLabel="or sign up with email"
+              />
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="space-y-2">

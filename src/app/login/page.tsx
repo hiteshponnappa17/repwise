@@ -9,12 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AuthDivider, OAuthButtons } from "@/components/auth/OAuthButtons";
+import { OAuthButtons } from "@/components/auth/OAuthButtons";
 import { MARKETING_SITE_URL, MARKETING_SITE_LABEL } from "@/lib/site-config";
-import {
-  WHATSAPP_MARKETING_LINE,
-  WHATSAPP_TESTIMONIAL_LINE,
-} from "@/lib/messaging/whatsapp-copy";
 
 function getSafeCallbackUrl(url: string | null): string {
   const defaultUrl = "/dashboard";
@@ -80,13 +76,15 @@ function LoginForm() {
 
         {/* Header */}
         <header className="relative z-10 p-6">
-          <a
-            href={MARKETING_SITE_URL}
-            className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 rounded-md"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span className="text-sm">Back to {MARKETING_SITE_LABEL}</span>
-          </a>
+          {MARKETING_SITE_URL ? (
+            <a
+              href={MARKETING_SITE_URL}
+              className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 rounded-md"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span className="text-sm">Back to {MARKETING_SITE_LABEL}</span>
+            </a>
+          ) : null}
         </header>
 
         {/* Main Content */}
@@ -94,19 +92,23 @@ function LoginForm() {
           <div className="w-full max-w-md">
             {/* Logo & Title */}
             <div className="text-center mb-8">
-              <a href={MARKETING_SITE_URL} className="inline-flex items-center justify-center gap-3 mb-6">
+              <div className="inline-flex items-center justify-center gap-3 mb-6">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 via-red-500 to-pink-500 shadow-lg shadow-orange-500/30">
                   <Dumbbell className="h-8 w-8 text-white" />
                 </div>
-              </a>
+                <span className="text-3xl font-bold tracking-tight text-white">Rewise</span>
+              </div>
               <h1 className="text-2xl font-bold tracking-tight mb-2">Welcome back</h1>
-              <p className="text-white/50">Sign in to your Fitness360 account</p>
+              <p className="text-white/50">Sign in to your Rewise account</p>
             </div>
 
             {/* Login Card */}
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-8">
-              <OAuthButtons callbackUrl={callbackUrl} disabled={isLoading} />
-              <AuthDivider label="or sign in with email" />
+              <OAuthButtons
+                callbackUrl={callbackUrl}
+                disabled={isLoading}
+                dividerLabel="or sign in with email"
+              />
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 {/* Email or phone */}
@@ -249,7 +251,7 @@ function LoginForm() {
             .
           </p>
           <p className="text-xs text-white/30">
-            © 2026 GymKhana Fitness 360. All rights reserved.
+            © 2026 Rewise. All rights reserved.
           </p>
         </footer>
       </div>
@@ -265,14 +267,14 @@ function LoginForm() {
               Manage Your Gym Like a Pro
             </h2>
             <p className="text-white/80 mb-8">
-              Join 500+ fitness centers across India using Fitness360 to save time, increase revenue, and deliver better member experiences.
+              Rewise helps gyms save time, increase revenue, and deliver better member experiences.
             </p>
             
             {/* Features List */}
             <div className="space-y-4 text-left">
               {[
                 "Track members & payments effortlessly",
-                WHATSAPP_MARKETING_LINE,
+                "Membership expiry & renewal tracking",
                 "QR-based attendance system",
                 "Multi-gym support for chains",
               ].map((feature, index) => (
@@ -285,21 +287,6 @@ function LoginForm() {
               ))}
             </div>
 
-            {/* Testimonial */}
-            <div className="mt-12 p-6 rounded-2xl bg-black/20 backdrop-blur-sm border border-white/10 text-left">
-              <p className="text-white/90 italic mb-4">
-                &ldquo;{WHATSAPP_TESTIMONIAL_LINE}&rdquo;
-              </p>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white font-bold">
-                  R
-                </div>
-                <div>
-                  <div className="font-medium text-white">Rajesh Sharma</div>
-                  <div className="text-sm text-white/60">FitZone Gym, Mumbai</div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </div>

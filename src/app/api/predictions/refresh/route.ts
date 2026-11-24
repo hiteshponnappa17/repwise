@@ -13,14 +13,14 @@ const logger = createLogger("api-predictions-refresh");
 
 /** Recompute opportunities + churn snapshots for the active gym (admin only). */
 export async function POST(request: NextRequest) {
-  const rl = withRateLimit(request, "inferenceRefresh");
+  const rl = withRateLimit(request, "predictionsRefresh");
   if (rl) return rl;
 
   try {
     const session = await auth();
     if (!session?.user?.id) return ApiErrors.unauthorized();
     if (session.user.role !== "ADMIN") {
-      return ApiErrors.forbidden("Only gym admins can recompute AI readiness.");
+      return ApiErrors.forbidden("Only gym admins can recompute member readiness.");
     }
 
     const gymId = await resolveGymIdForUser(

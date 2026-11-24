@@ -172,14 +172,6 @@ export function RenewalsChasePanel() {
       const data = await res.json();
       if (!res.ok) {
         setRefreshHint(data.error ?? "Recompute failed");
-      } else if (!data.llmEnabled && data.inferenceHint) {
-        setRefreshHint(data.inferenceHint);
-      } else if (data.llmEnabled) {
-        const mock = data.isDevMock ? " (dev mock — add API key for live LLM)" : "";
-        setRefreshHint(
-          `LLM assessed ${data.llmAssessed ?? 0} members via ${data.inferenceProvider ?? "llm"}${mock}.` +
-            (data.llmFailed > 0 ? ` ${data.llmFailed} fell back to rules.` : ""),
-        );
       }
       await mutate();
     } finally {
@@ -187,17 +179,9 @@ export function RenewalsChasePanel() {
     }
   };
 
-  const inference = plan?.inference;
-  const aiEnabled = inference?.enabled ?? false;
-  const queueTitle = aiEnabled
-    ? inference?.isDevMock
-      ? "Recovery readiness (dev mock LLM)"
-      : `Recovery readiness (LLM: ${inference?.provider ?? "ai"})`
-    : "Recovery readiness (rules only)";
+  const queueTitle = "Recovery readiness (rules only)";
 
-  const inferenceHint =
-    refreshHint ??
-    (plan?.inference?.enabled === false ? plan.inference.hint ?? null : null);
+  const inferenceHint = refreshHint;
 
   const previewBulk = async () => {
     if (chaseMemberIds.length === 0) return;
@@ -377,9 +361,7 @@ export function RenewalsChasePanel() {
                 </div>
               )}
               <p className="text-xs text-muted-foreground mb-3">
-                {aiEnabled
-                  ? `Top ${plan.inference?.llmAssessedCount ?? 0} rows assessed with AI SDK generateObject; others use rules only.`
-                  : "Rules-only mode — add FITNESS360_AI_API_KEY or ANTHROPIC_API_KEY to .env.local."}
+                Risk scores use deterministic rules and payment history.
                 {plan.calibration && plan.calibration.sampleSize >= 5
                   ? ` Gym recovery ${Math.round(plan.calibration.recoveryRate * 100)}% (n=${plan.calibration.sampleSize}).`
                   : ""}
@@ -434,11 +416,6 @@ export function RenewalsChasePanel() {
                             {READINESS_LABELS[step.predictionLabel].short} ·{" "}
                             {step.readinessScore ?? step.payProbability}/100
                           </Badge>
-                          {step.inferenceSource === "LLM" && (
-                            <Badge variant="outline" className="text-xs">
-                              {plan.inference?.isDevMock ? "Mock LLM" : "LLM"}
-                            </Badge>
-                          )}
                           {step.suggestedOfferName && (
                             <Badge variant="secondary" className="text-xs">
                               Offer: {step.suggestedOfferName}
@@ -449,18 +426,8 @@ export function RenewalsChasePanel() {
                           </span>
                         </div>
                         <p className="mt-1 text-xs font-medium text-foreground/90">
-                          {step.llmRationale ?? step.outcomeSummary}
+                          {step.outcomeSummary}
                         </p>
-                        {step.llmRecommendedAction && (
-                          <p className="text-xs text-muted-foreground">
-                            Suggested: {step.llmRecommendedAction.replace(/_/g, " ")}
-                          </p>
-                        )}
-                        {step.llmError && (
-                          <p className="text-xs text-destructive">
-                            LLM failed: {step.llmError}
-                          </p>
-                        )}
                         <ul className="mt-1 text-xs text-muted-foreground list-disc list-inside">
                           {step.reasons.slice(0, 3).map((r) => (
                             <li key={r}>{r}</li>

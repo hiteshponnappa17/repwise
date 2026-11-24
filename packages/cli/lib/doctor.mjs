@@ -2,7 +2,7 @@ import { dockerAvailable, nodeVersionOk } from "./prereqs.mjs";
 import { warnIfPathHasSpaces } from "./constants.mjs";
 
 export async function runDoctor() {
-  console.log("\nFitness360 doctor\n");
+  console.log("\nRewise doctor\n");
   warnIfPathHasSpaces(process.cwd());
   const checks = [
     ["Node.js >= 24", nodeVersionOk(), process.version],

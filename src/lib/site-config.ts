@@ -1,42 +1,46 @@
 /**
  * Central branding for the self-hostable product (white-label via env).
  *
- * Decision #20: "Fitness360" is the default end-user app name and is
- * white-labelable; the "Gymkhana" platform/company brand must NOT appear
- * in product chrome. Self-hosters override NEXT_PUBLIC_APP_NAME at build time.
+ * "Rewise" is the default end-user app name and is white-labelable.
+ * Self-hosters override NEXT_PUBLIC_APP_NAME at build time.
  */
-export const APP_NAME = (process.env.NEXT_PUBLIC_APP_NAME || "Fitness360").trim();
+export const APP_NAME = (process.env.NEXT_PUBLIC_APP_NAME || "Rewise").trim();
 
 /** Short descriptor shown beside the app name in chrome. */
 export const APP_TAGLINE = "Gym Management";
 
 /** One-line product description for metadata/manifest. */
 export const APP_DESCRIPTION =
-  "Modern gym management system for tracking members, payments, and renewals";
+  "Rewise gym management platform for members, memberships, attendance, payments and reports";
 
 /** Full title used in <title> and the PWA manifest. */
 export const APP_TITLE = `${APP_NAME} - ${APP_TAGLINE} System`;
 
+/** Default currency and timezone for gym operations. */
+export const DEFAULT_CURRENCY = "INR";
+export const DEFAULT_TIMEZONE = "Asia/Kolkata";
+
 /**
- * Commercial marketing site (`cloud/` repo) — Freshservice-style split from the product app.
- * Product: `app.gymkhana.fit` (port 3000). Marketing: `www.gymkhana.fit` (port 3001 locally).
+ * Optional marketing site. Empty by default so the product works without a
+ * separate commercial site.
  */
 export const MARKETING_SITE_URL = (
-  process.env.NEXT_PUBLIC_MARKETING_SITE_URL || "https://www.gymkhana.fit"
+  process.env.NEXT_PUBLIC_MARKETING_SITE_URL || ""
 )
   .trim()
   .replace(/\/$/, "");
 
-/** Short label for links, e.g. gymkhana.fit */
+/** Short label for marketing links. */
 export const MARKETING_SITE_LABEL = (() => {
+  if (!MARKETING_SITE_URL) return APP_NAME;
   try {
     return new URL(MARKETING_SITE_URL).hostname.replace(/^www\./, "");
   } catch {
-    return "gymkhana.fit";
+    return APP_NAME;
   }
 })();
 
 export function marketingPath(path: string): string {
   const p = path.startsWith("/") ? path : `/${path}`;
-  return `${MARKETING_SITE_URL}${p}`;
+  return MARKETING_SITE_URL ? `${MARKETING_SITE_URL}${p}` : p;
 }

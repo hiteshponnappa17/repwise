@@ -29,7 +29,7 @@ function formatBillMessage(
   }
 ): string {
   if (type === "admission") {
-    return `🎉 *Welcome to Gymkhana Fitness 360™, Bansberia!* 🎉
+    return `🎉 *Welcome to Rewise!* 🎉
 
 👤 *Member Details*
 ━━━━━━━━━━━━━━━━━━
@@ -43,8 +43,8 @@ function formatBillMessage(
 📆 Valid Till: ${data.validTill}
 
 📞 *Contact Us*
-Phone: 9831947879
-Team Gymkhana Fitness 360™
+Contact the front desk for any assistance.
+Team Rewise
 
 _Let's achieve your fitness goals together!_ 🏋️‍♂️`;
   }
@@ -64,8 +64,8 @@ _Let's achieve your fitness goals together!_ 🏋️‍♂️`;
 📆 Valid Till: ${data.validTill}
 
 📞 *Contact Us*
-Phone: 9831947879
-Team Gymkhana Fitness 360™
+Contact the front desk for any assistance.
+Team Rewise
 
 _Keep pushing towards your goals!_ 💪`;
 }
@@ -191,7 +191,7 @@ export async function sendPaymentBillHandler(
           memberName: payment.Member.name,
           amount: Number(payment.amount),
           paymentDate: validFrom,
-          gymName: gym?.name ?? "Fitness360",
+          gymName: gym?.name ?? "Rewise",
         }).catch(() => {});
       }
 

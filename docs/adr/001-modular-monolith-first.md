@@ -7,7 +7,7 @@
 
 ## Context
 
-Fitness360 runs as a single Next.js deployment with **~165 API routes**, one PostgreSQL database, Inngest jobs, and Vercel Cron (`/api/cron/unified`). WhatsApp reminders and campaigns run in the monolith via Meta Cloud API and `src/domains/communications/*` — there is no separate reminder microservice. We need clearer boundaries for security (agent API), team velocity, and optional service extraction—without a risky rewrite.
+Rewise runs as a single Next.js deployment with **~165 API routes**, one PostgreSQL database, Inngest jobs, and Vercel Cron (`/api/cron/unified`). WhatsApp reminders and campaigns run in the monolith via Meta Cloud API and `src/domains/communications/*` — there is no separate reminder microservice. We need clearer boundaries for security (agent API), team velocity, and optional service extraction—without a risky rewrite.
 
 ## Decision
 

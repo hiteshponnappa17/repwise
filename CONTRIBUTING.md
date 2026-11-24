@@ -1,6 +1,6 @@
-# Contributing to Fitness360
+# Contributing to Rewise
 
-Thank you for your interest in Fitness360. Contributions are welcome under the [Apache License 2.0](LICENSE).
+Thank you for your interest in Rewise. Contributions are welcome under the [Apache License 2.0](LICENSE).
 
 ## Before you start
 

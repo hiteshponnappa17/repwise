@@ -1,9 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { toDateOnlyIST, daysFromTodayIST } from "@/lib/date-only";
-import {
-  assessMemberReadinessWithLlm,
-  type LlmReadinessResult,
-} from "@/lib/inference/member-readiness-llm";
 import type { GymReadinessCalibration } from "./calibration";
 import { featureSnapshotFromInput } from "./calibration";
 import { buildMemberOpportunityInput } from "./member-input";
@@ -60,11 +56,9 @@ export type RefreshMemberOptions = {
   /** Skip re-fetch when batch pass already built input + rules score. */
   input?: MemberOpportunityInput;
   scored?: OpportunityScoreResult;
-  /** Precomputed from parallel LLM batch. */
-  llmResult?: LlmReadinessResult;
 };
 
-/** Single pass: features → rules (+ optional LLM) → churn row → optional open opportunity. */
+/** Single pass: features → rules → churn row → optional open opportunity. */
 export async function refreshMemberReadiness(
   gymId: string,
   memberId: string,
@@ -75,22 +69,9 @@ export async function refreshMemberReadiness(
     options?.input ?? (await buildMemberOpportunityInput(gymId, memberId));
   if (!input) return null;
 
-  let scored = options?.scored ?? scoreOpportunity(input, calibration);
-  let inferenceSource: InferenceSource = scored.inferenceSource ?? "RULES";
-  let llmAssessment: Record<string, unknown> | null = null;
-
-  if (options?.useLlm) {
-    const llm =
-      options.llmResult ??
-      (await assessMemberReadinessWithLlm(input, scored, calibration));
-    if (llm.applied && llm.merged) {
-      scored = { ...scored, ...llm.merged, inferenceSource: llm.inferenceSource };
-      inferenceSource = llm.inferenceSource;
-      llmAssessment = llm.assessment
-        ? (llm.assessment as unknown as Record<string, unknown>)
-        : null;
-    }
-  }
+  const scored = options?.scored ?? scoreOpportunity(input, calibration);
+  const inferenceSource: InferenceSource = scored.inferenceSource ?? "RULES";
+  const llmAssessment: Record<string, unknown> | null = null;
 
   const member = await prisma.member.findFirst({
     where: { id: memberId, gymId },

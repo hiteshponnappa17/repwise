@@ -1,11 +1,11 @@
 {
-  "name": "@fitness360/cli",
-  "version": "0.1.0",
-  "description": "One-command local install and setup for Fitness360",
+  "name": "@rewise/cli",
+  "version": "1.0.0",
+  "description": "One-command local install and setup for Rewise",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
-    "fitness360": "./bin/fitness360.js"
+    "rewise": "./bin/rewise.js"
   },
   "files": [
     "bin",
@@ -20,7 +20,7 @@
     "directory": "packages/cli"
   },
   "keywords": [
-    "fitness360",
+    "rewise",
     "gym",
     "self-host",
     "cli"

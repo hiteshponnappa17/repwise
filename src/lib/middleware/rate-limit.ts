@@ -7,7 +7,8 @@
  *
  * Key: x-forwarded-for or x-real-ip + path.
  * Tiers: lenient (GET), moderate (writes), strict (sensitive writes),
- * whatsappSend / whatsappBulk (expensive outbound), whatsappSession (browser spin-up).
+ * whatsappSend / whatsappBulk (expensive outbound), whatsappSession (browser spin-up),
+ * predictionsRefresh (recomputes member readiness for a gym).
  */
 
 import { NextResponse } from "next/server";
@@ -19,29 +20,14 @@ export type Tier =
   | "whatsappSend"
   | "whatsappBulk"
   | "whatsappSession"
-  /** Fitness360 AI — shared server Groq key. */
-  | "assistantShared"
-  /** Fitness360 AI — caller BYOK (higher cap; they pay the provider). */
-  | "assistantByok"
-  /** Renewals Recompute — each hit can trigger many LLM calls. */
-  | "inferenceRefresh"
-  /** Hosted /api/mcp — agent tool calls. */
-  | "mcpHosted"
-  /** @deprecated Use assistantShared */
-  | "playgroundCopilotDemo"
-  /** @deprecated Use assistantByok */
-  | "playgroundCopilotByok";
+  /** Renewals recompute — each hit runs the rules engine for a whole gym. */
+  | "predictionsRefresh";
 
 const LIMITS: Record<Tier, { windowMs: number; maxRequests: number }> = {
   strict: { windowMs: 60_000, maxRequests: 10 },
   moderate: { windowMs: 60_000, maxRequests: 30 },
   lenient: { windowMs: 60_000, maxRequests: 100 },
-  assistantShared: { windowMs: 60_000, maxRequests: 4 },
-  assistantByok: { windowMs: 60_000, maxRequests: 12 },
-  inferenceRefresh: { windowMs: 600_000, maxRequests: 3 },
-  mcpHosted: { windowMs: 60_000, maxRequests: 60 },
-  playgroundCopilotDemo: { windowMs: 60_000, maxRequests: 4 },
-  playgroundCopilotByok: { windowMs: 60_000, maxRequests: 12 },
+  predictionsRefresh: { windowMs: 600_000, maxRequests: 3 },
   /** Single-recipient WhatsApp sends (still best-effort per serverless instance). */
   whatsappSend: { windowMs: 60_000, maxRequests: 6 },
   /** Bulk sends — lower cap to reduce blast radius. */

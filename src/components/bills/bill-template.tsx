@@ -135,7 +135,7 @@ export function BillTemplate({ bill, printMode = false }: BillTemplateProps) {
               letterSpacing: '1.5px',
               marginBottom: '1px',
             }}>
-              GYMKHANA
+              {APP_NAME}
             </h1>
             <div style={{
               fontSize: '8px',

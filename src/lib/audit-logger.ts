@@ -31,7 +31,9 @@ export type AuditAction =
   | "whatsapp_sent"
   | "agent_tool_invoked"
   | "agent_client_created"
-  | "agent_token_issued";
+  | "agent_token_issued"
+  | "backup_created"
+  | "export_generated";
 
 export interface AuditMetadata {
   [key: string]: any;

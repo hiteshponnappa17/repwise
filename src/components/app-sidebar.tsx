@@ -5,7 +5,6 @@ import {
   LayoutDashboard,
   Users,
   CreditCard,
-  Bell,
   Calendar,
   Settings,
   UserPlus,
@@ -18,13 +17,10 @@ import {
   AlertCircle,
   Store,
   CalendarDays,
-  MessageSquare,
   Target,
   Pill,
-  Bot,
   ListTodo,
-  History,
-  Megaphone,
+  Download,
 } from "lucide-react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
@@ -33,7 +29,7 @@ import { usePathname } from "next/navigation"
 import { APP_NAME, APP_TAGLINE } from "@/lib/site-config"
 import { NavMain } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
-import { WhatsAppStatusButton } from "@/components/whatsapp-status-button"
+
 import { useSidebarCounts } from "@/hooks/use-sidebar-counts"
 import { useAssumeEmployeeView } from "@/hooks/use-assume-employee-view"
 import {
@@ -74,11 +70,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           title: "Dashboard",
           url: "/dashboard",
           icon: LayoutDashboard,
-        },
-        {
-          title: "Agent workspace",
-          url: "/dashboard/workspace",
-          icon: Bot,
         },
         {
           title: "Analytics",
@@ -141,24 +132,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           badgeColor: "bg-red-500/10 text-red-700 dark:text-red-400",
         },
         {
-          title: "Reminders",
-          url: "/dashboard/reminders",
-          icon: Bell,
-        },
-        {
-          title: "Campaigns",
-          url: "/dashboard/campaigns",
-          icon: Megaphone,
-        },
-        {
-          title: "WA History",
-          url: "/dashboard/wa-history",
-          icon: History,
-        },
-        {
-          title: "WhatsApp",
-          url: "/dashboard/bills/whatsapp",
-          icon: MessageSquare,
+          title: "Export data",
+          url: "/dashboard/export",
+          icon: Download,
         },
         {
           title: "Classes",
@@ -228,6 +204,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   { title: "Notifications", url: "/dashboard/settings?tab=notifications" },
                   { title: "Session", url: "/dashboard/settings?tab=session" },
                   { title: "Plans & pricing", url: "/dashboard/settings?tab=plans" },
+                  { title: "Backups", url: "/dashboard/settings?tab=backups" },
                   { title: "Action logs", url: "/dashboard/settings?tab=logs" },
                 ],
               },
@@ -272,9 +249,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ))}
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border space-y-2">
-        <div className="px-2 py-2">
-          <WhatsAppStatusButton />
-        </div>
         <NavUser user={user} />
       </SidebarFooter>
     </Sidebar>

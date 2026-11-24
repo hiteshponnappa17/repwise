@@ -7,7 +7,6 @@ import {
   resolveGymIdForUser,
 } from "@/lib/gym-scope";
 import { getChasePlan } from "@/domains/revenue-opportunities";
-import { getInferenceConfig } from "@/lib/inference/provider";
 import { createLogger } from "@/lib/logger";
 
 const logger = createLogger("api-chase-plan");
@@ -42,12 +41,14 @@ export async function GET(request: NextRequest) {
       Number.isNaN(limit) ? 25 : limit,
       prediction ? { predictionLabel: prediction } : undefined,
     );
-    const inference = getInferenceConfig();
     return NextResponse.json({
       ...plan,
       inference: {
-        ...inference,
-        enabled: plan.inference?.enabled ?? inference.enabled,
+        enabled: false,
+        provider: null,
+        model: null,
+        hint: null,
+        isDevMock: false,
         llmAssessedCount: plan.inference?.llmAssessedCount ?? 0,
       },
     });

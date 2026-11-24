@@ -3,7 +3,6 @@ import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { applySecurityHeaders } from "@/lib/security/headers";
 import { readEnvVar } from "@/lib/prisma-env";
-import { isAgentApiEnabled } from "@/lib/app-env";
 import { bypassesSessionMiddleware, classifyRoute } from "@/lib/security/api-auth-classes";
 
 function withSecurityHeaders(response: NextResponse): NextResponse {
@@ -35,11 +34,18 @@ function redirectToMarketingSite(pathname: string): NextResponse | null {
 }
 
 function isFeatureRouteDisabled(pathname: string): boolean {
-  if (
-    (pathname.startsWith("/api/agent") || pathname.startsWith("/api/mcp")) &&
-    !isAgentApiEnabled()
-  ) {
-    return true;
+  // WhatsApp is disabled in the primary workflow by default. The integration
+  // code is retained and can be re-enabled with WHATSAPP_ENABLED="true".
+  if (process.env.WHATSAPP_ENABLED !== "true") {
+    if (
+      pathname.startsWith("/api/whatsapp") ||
+      pathname.startsWith("/dashboard/wa-history") ||
+      pathname.startsWith("/dashboard/campaigns") ||
+      pathname.startsWith("/dashboard/bills/whatsapp") ||
+      pathname.startsWith("/dashboard/reminders")
+    ) {
+      return true;
+    }
   }
   return false;
 }

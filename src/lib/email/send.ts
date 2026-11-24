@@ -10,7 +10,9 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<voi
   if (!input.to) return;
 
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM || "Fitness360 <noreply@fitness360.app>";
+  const from =
+    process.env.EMAIL_FROM ||
+    `${(process.env.NEXT_PUBLIC_APP_NAME || "Rewise").trim()} <noreply@rewise.app>`;
 
   if (!apiKey) {
     if (process.env.NODE_ENV === "development") {

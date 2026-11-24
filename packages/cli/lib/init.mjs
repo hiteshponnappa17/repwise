@@ -36,7 +36,7 @@ function resolveTargetDir(args) {
     warnIfPathHasSpaces(cwd);
     if (readPackageName(cwd) === APP_PACKAGE_NAME) return cwd;
     throw new Error(
-      `--here requires running inside the Fitness360 repository (package.json name: ${APP_PACKAGE_NAME})`,
+      `--here requires running inside the Rewise repository (package.json name: ${APP_PACKAGE_NAME})`,
     );
   }
 
@@ -54,11 +54,11 @@ function cloneRepo(targetDir) {
       console.log(`→ Using existing clone at ${targetDir}`);
       return;
     }
-    throw new Error(`Directory exists and is not a Fitness360 app: ${targetDir}`);
+    throw new Error(`Directory exists and is not a Rewise app: ${targetDir}`);
   }
 
   if (!commandExists("git")) {
-    throw new Error("git is required to clone Fitness360. Install git or clone manually.");
+    throw new Error("git is required to clone Rewise. Install git or clone manually.");
   }
 
   console.log(`→ Cloning ${REPO_URL} into ${targetDir}`);
@@ -85,7 +85,7 @@ function startPostgres(appRoot) {
 }
 
 export async function runInit(args = []) {
-  console.log("\n🏋️  Fitness360 — local setup\n");
+  console.log("\n🏋️  Rewise — local setup\n");
 
   if (!nodeVersionOk()) {
     throw new Error(`Node.js >= 24 required (current: ${process.version})`);
@@ -100,7 +100,7 @@ export async function runInit(args = []) {
   }
 
   if (readPackageName(targetDir) !== APP_PACKAGE_NAME) {
-    throw new Error(`Not a Fitness360 app directory: ${targetDir}`);
+    throw new Error(`Not a Rewise app directory: ${targetDir}`);
   }
 
   console.log(`→ App directory: ${targetDir}`);
@@ -128,14 +128,12 @@ export async function runInit(args = []) {
   run("npm", ["run", "db:seed"], { cwd: targetDir });
 
   console.log(`
-✓ Fitness360 is ready!
+✓ Rewise is ready!
 
   cd ${targetDir === process.cwd() ? "." : targetDir}
   npm run dev
 
   App:     http://localhost:3000
-  Docs:    http://localhost:3000/developers
-  Demo:    http://localhost:3000/playground  (marketing sandbox — no install)
 
 Sign up at /signup or log in at /login after creating an account.
 `);

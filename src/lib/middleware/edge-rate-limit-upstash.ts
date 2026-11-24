@@ -9,12 +9,7 @@ const TIER_TO_LIMIT: Record<Tier, { requests: number; window: `${number} s` | `$
   whatsappSend: { requests: 6, window: "60 s" },
   whatsappBulk: { requests: 2, window: "60 s" },
   whatsappSession: { requests: 5, window: "600 s" },
-  assistantShared: { requests: 4, window: "60 s" },
-  assistantByok: { requests: 12, window: "60 s" },
-  inferenceRefresh: { requests: 3, window: "600 s" },
-  mcpHosted: { requests: 60, window: "60 s" },
-  playgroundCopilotDemo: { requests: 4, window: "60 s" },
-  playgroundCopilotByok: { requests: 12, window: "60 s" },
+  predictionsRefresh: { requests: 3, window: "600 s" },
 };
 
 const limiters = new Map<Tier, Ratelimit>();
@@ -29,7 +24,7 @@ function getLimiter(tier: Tier): Ratelimit {
         token: process.env.UPSTASH_REDIS_REST_TOKEN!,
       }),
       limiter: Ratelimit.slidingWindow(cfg.requests, cfg.window),
-      prefix: `fitness360:${tier}`,
+      prefix: `rewise:${tier}`,
     });
     limiters.set(tier, limiter);
   }

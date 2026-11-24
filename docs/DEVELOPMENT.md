@@ -25,11 +25,11 @@ npx tsx ../gymkhana-skills/scripts/validate.ts
 ## First-time setup
 
 ```bash
-npm run fitness360:init   # local CLI — .env, postgres, migrate, seed
+npm run rewise:init      # local CLI — .env, postgres, migrate, seed
 npm run dev
 ```
 
-Do **not** use `npx @fitness360/cli` until the package is published; the in-repo CLI lives at `packages/cli`.
+Do **not** use `npx @rewise/cli` until the package is published; the in-repo CLI lives at `packages/cli`.
 
 ## Individual audits
 

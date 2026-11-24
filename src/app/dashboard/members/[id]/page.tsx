@@ -331,7 +331,7 @@ export default function MemberDetailPage() {
         <MemberDetailTabs
           overview={
             <p className="text-sm text-muted-foreground">
-              Use the tabs below for payments, plans, AI insights, and WhatsApp history.
+              Use the tabs below for payments, plans, insights, and communication history.
             </p>
           }
           payments={

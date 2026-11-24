@@ -95,7 +95,7 @@ for (const tool of agentTools) {
 const spec = {
   openapi: "3.0.3",
   info: {
-    title: "Fitness360 API",
+    title: "Rewise API",
     version: "1.0.0",
     description: "Generated from App Router route files + agent tool registry (GYM-OS-C-006)",
   },

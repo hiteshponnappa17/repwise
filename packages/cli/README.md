@@ -1,30 +1,30 @@
-# @fitness360/cli
+# @rewise/cli
 
-One-command local setup for [Fitness360](https://github.com/fitness360/fitness360).
+One-command local setup for Rewise.
 
 ## Usage
 
 ```bash
-# Clone + configure + migrate + seed (into ./fitness360)
-npx @fitness360/cli
+# Clone + configure + migrate + seed (into ./rewise)
+npx @rewise/cli
 
 # Same, explicit
-npx @fitness360/cli init
+npx @rewise/cli init
 
 # Custom directory
-npx @fitness360/cli init my-gym
+npx @rewise/cli init my-gym
 
 # Already cloned the repo
-npx @fitness360/cli init --here
+npx @rewise/cli init --here
 
 # Check prerequisites
-npx @fitness360/cli doctor
+npx @rewise/cli doctor
 ```
 
 ## What it does
 
 1. Verifies Node.js ≥ 24
-2. Clones the repo (unless `--here` or already in repo)
+2. Clones the repo (unless `--here` or already in repo); override with `REWISE_GIT_URL`
 3. Writes `.env` with generated secrets and local Postgres URL
 4. `docker compose up -d postgres`
 5. `npm ci`

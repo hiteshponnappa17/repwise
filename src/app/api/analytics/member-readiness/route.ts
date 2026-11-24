@@ -34,9 +34,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       calibration,
       highChurn,
-      llmEnabled: Boolean(process.env.FITNESS360_AI_API_KEY?.trim()),
+      llmEnabled: false,
       note:
-        "Rules baseline + optional LLM (AI SDK generateObject on Groq when FITNESS360_AI_API_KEY is set). Recompute on Renewals refreshes top members.",
+        "Deterministic rules and historical calibration. Recompute on Renewals refreshes top members.",
     });
   } catch {
     return ApiErrors.internal("Failed to load member readiness");

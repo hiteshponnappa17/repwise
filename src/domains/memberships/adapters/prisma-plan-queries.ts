@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { Plan } from "@prisma/client";
 import type { IPlanCommands, IPlanQueries, UpdatePlanInputDTO } from "../interfaces";
 import type { PlanDTO } from "../types";
+import { ensureDefaultGymPlans } from "@/lib/services/gym-plans";
 
 export class PrismaPlanQueries implements IPlanQueries, IPlanCommands {
   async listPlans(
@@ -12,10 +13,18 @@ export class PrismaPlanQueries implements IPlanQueries, IPlanCommands {
     if (!options?.includeInactive) {
       where.isActive = true;
     }
-    const rows = await prisma.plan.findMany({
+    let rows = await prisma.plan.findMany({
       where,
       orderBy: [{ durationDays: "asc" }, { name: "asc" }],
     });
+    if (rows.length === 0) {
+      // Gyms created before plans were seeded lazily get the standard catalog.
+      await ensureDefaultGymPlans(prisma, gymId);
+      rows = await prisma.plan.findMany({
+        where,
+        orderBy: [{ durationDays: "asc" }, { name: "asc" }],
+      });
+    }
     return rows.map((p) => this.toDTO(p));
   }
 

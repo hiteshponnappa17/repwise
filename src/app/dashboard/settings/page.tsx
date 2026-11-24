@@ -1,8 +1,8 @@
 "use client";
 
 import { Settings as SettingsIcon, Users, Bell, CreditCard, Shield, Loader2, Save, Plus, Edit, Trash2, Building2, Eye } from "lucide-react";
-import { AgentMcpIntegrations } from "@/components/settings/AgentMcpIntegrations";
 import { ErrorLogsPanel } from "@/components/settings/ErrorLogsPanel";
+import { BackupPanel } from "@/components/settings/BackupPanel";
 import { useAssumeEmployeeView, setAssumeEmployeeView } from "@/hooks/use-assume-employee-view";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { createLogger } from "@/lib/logger";
 import { LanguageSwitcher } from "@/components/i18n/locale-provider";
 import { ServicesCatalogCard } from "@/components/settings/ServicesCatalogCard";
-import { WhatsAppLifecycleTemplatesCard } from "@/components/settings/WhatsAppLifecycleTemplatesCard";
+
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { useActionQueue } from "@/hooks/use-action-queue";
 
@@ -44,7 +44,7 @@ interface PlanFormData {
   isActive?: boolean;
 }
 
-const SETTINGS_TABS = ["users", "gym", "session", "notifications", "plans", "agent", "logs", "errors"] as const;
+const SETTINGS_TABS = ["users", "gym", "session", "notifications", "plans", "backups", "logs", "errors"] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 function parseSettingsTab(value: string | null): SettingsTab {
@@ -324,7 +324,7 @@ export default function SettingsPage() {
           <TabsTrigger value="session">Session</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="plans">Plans</TabsTrigger>
-          <TabsTrigger value="agent">AI & MCP</TabsTrigger>
+          <TabsTrigger value="backups">Backups</TabsTrigger>
           <TabsTrigger value="logs">Action Logs</TabsTrigger>
           {session?.user?.role === "ADMIN" ? (
             <TabsTrigger value="errors">Errors</TabsTrigger>
@@ -502,17 +502,12 @@ export default function SettingsPage() {
                 <Bell className="h-5 w-5" />
                 Notification Settings
               </CardTitle>
-              <CardDescription>Configure renewal reminders and WhatsApp Business API preferences</CardDescription>
+                            <CardDescription>Configure renewal and birthday reminders</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center gap-2">
-                <CheckboxInput
-                  id="whatsapp"
-                  checked={notifConfig.whatsappEnabled}
-                  onChange={(e) => setNotifConfig({ ...notifConfig, whatsappEnabled: e.target.checked })}
-                  className="rounded border-input"
-                />
-                <Label htmlFor="whatsapp">WhatsApp Business reminders enabled</Label>
+              <div className="rounded-lg border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+                WhatsApp messaging is currently disabled. Reminder settings below still
+                control membership expiry and birthday notices shown in the app.
               </div>
               <div>
                 <Label htmlFor="renewalDays">Renewal reminder (days before expiry)</Label>
@@ -553,7 +548,6 @@ export default function SettingsPage() {
               </Button>
             </CardContent>
           </Card>
-          <WhatsAppLifecycleTemplatesCard />
         </TabsContent>
 
         <TabsContent value="plans" className="space-y-4">
@@ -855,30 +849,8 @@ export default function SettingsPage() {
           <ServicesCatalogCard />
         </TabsContent>
 
-        <TabsContent value="agent" className="space-y-4">
-          {process.env.NEXT_PUBLIC_ENABLE_AGENT_API === "true" ? (
-            <AgentMcpIntegrations />
-          ) : (
-            <Card>
-              <CardHeader>
-                <CardTitle>Agent &amp; MCP integrations</CardTitle>
-                <CardDescription>
-                  Available when ENABLE_AGENT_API is enabled for your deployment. Developer
-                  docs and the public playground live on the marketing site.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <a
-                  href={process.env.NEXT_PUBLIC_MARKETING_SITE_URL ?? "https://www.gymkhana.fit"}
-                  className="text-sm text-primary underline"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open developers portal →
-                </a>
-              </CardContent>
-            </Card>
-          )}
+        <TabsContent value="backups" className="space-y-4">
+          <BackupPanel />
         </TabsContent>
 
         <TabsContent value="logs" className="space-y-4">

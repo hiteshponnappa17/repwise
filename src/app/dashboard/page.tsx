@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { GYM_COOKIE_NAME } from "@/lib/gym-constants";
 import { resolveGymIdForUser } from "@/lib/gym-scope";
-import { Users, TrendingUp, Calendar, AlertCircle, UserX, DollarSign, RefreshCw } from "lucide-react";
+import { Users, TrendingUp, Calendar, AlertCircle, UserX, DollarSign, RefreshCw, ClipboardCheck, UserPlus, Wallet, Cake, Download, Clock } from "lucide-react";
 import { CollectionDashboard } from "@/components/dashboard/collection-dashboard";
 import { CashflowWidgets } from "@/components/dashboard/cashflow-widgets";
 import { LeadsFollowUpPanel } from "@/components/leads/LeadsFollowUpPanel";
@@ -15,6 +15,7 @@ import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-heade
 import { RefreshableRupee } from "@/components/dashboard/refreshable-rupee";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { RefreshButton } from "@/components/ui/refresh-button";
+import { DashboardPeriodFilter } from "@/components/dashboard/dashboard-period-filter";
 import { revalidateDashboard } from "@/app/actions";
 import { excludeTestUsers } from "@/lib/test-users";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,12 +23,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { countActiveMembers, countExpiredMembers } from "@/lib/queries/member-status";
 
-async function getDashboardStatsUncached(gymId: string) {
+async function getDashboardStatsUncached(
+  gymId: string,
+  range: { from: Date; to: Date },
+) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
+
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const nextMonthStart = new Date(today.getFullYear(), today.getMonth() + 1, 1);
 
   const sevenDaysFromNow = new Date(today);
   sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
@@ -192,6 +199,48 @@ async function getDashboardStatsUncached(gymId: string) {
     },
   });
 
+  // --- Period metrics (real database records only) ---
+  const [periodRevenue, periodRegistrations, monthlyRegistrations, expiredMembers, pendingPayments, todayAttendance] =
+    await Promise.all([
+      prisma.payment.aggregate({
+        where: {
+          gymId,
+          status: PaymentStatus.COMPLETED,
+          receivedAt: { gte: range.from, lte: range.to },
+        },
+        _sum: { amount: true },
+        _count: { id: true },
+      }),
+      prisma.member.count({
+        where: { ...memberScope, joinDate: { gte: range.from, lte: range.to } },
+      }),
+      prisma.member.count({
+        where: { ...memberScope, joinDate: { gte: monthStart, lt: nextMonthStart } },
+      }),
+      countExpiredMembers(prisma, memberScope),
+      prisma.expectedPayment.aggregate({
+        where: { gymId, status: PaymentStatus.PENDING },
+        _sum: { amount: true },
+        _count: { id: true },
+      }),
+      prisma.attendance.count({
+        where: { gymId, checkIn: { gte: today, lt: tomorrow } },
+      }),
+    ]);
+
+  const birthdaysToday = (
+    await prisma.member.findMany({
+      where: { ...memberScope, deletedAt: null, dateOfBirth: { not: null } },
+      select: { id: true, name: true, dateOfBirth: true },
+    })
+  ).filter((member) => {
+    if (!member.dateOfBirth) return false;
+    const dob = new Date(member.dateOfBirth);
+    return (
+      dob.getDate() === today.getDate() && dob.getMonth() === today.getMonth()
+    );
+  });
+
   return {
     totalMembers,
     activeMembers,
@@ -199,6 +248,19 @@ async function getDashboardStatsUncached(gymId: string) {
     expiringThisWeek,
     todayRenewals,
     recentPayments,
+    period: {
+      revenue: Number(periodRevenue._sum.amount ?? 0),
+      revenueCount: periodRevenue._count.id,
+      newRegistrations: periodRegistrations,
+    },
+    monthlyRegistrations,
+    expiredMembers,
+    pendingPayments: {
+      amount: Number(pendingPayments._sum.amount ?? 0),
+      count: pendingPayments._count.id,
+    },
+    todayAttendance,
+    birthdaysToday,
     paymentStats: {
       total: paymentStats._sum.amount || 0,
       count: paymentStats._count.id || 0,
@@ -214,9 +276,34 @@ async function getDashboardStatsUncached(gymId: string) {
   };
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string; from?: string; to?: string }>;
+}) {
   const session = await auth();
   const cookieStore = await cookies();
+  const params = await searchParams;
+  const now = new Date();
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const endOfToday = new Date(startOfToday);
+  endOfToday.setHours(23, 59, 59, 999);
+  const period = params.period ?? "month";
+  let from = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), 1);
+  let to = endOfToday;
+  if (period === "today") {
+    from = startOfToday;
+  } else if (period === "week") {
+    const day = startOfToday.getDay() || 7;
+    from = new Date(startOfToday);
+    from.setDate(from.getDate() - (day - 1));
+  } else if (period === "custom") {
+    if (params.from) from = new Date(`${params.from}T00:00:00`);
+    if (params.to) to = new Date(`${params.to}T23:59:59`);
+  }
+  if (Number.isNaN(from.getTime())) from = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), 1);
+  if (Number.isNaN(to.getTime())) to = endOfToday;
   const gymId = session
     ? await resolveGymIdForUser(
         session.user.id,
@@ -235,8 +322,8 @@ export default async function DashboardPage() {
   }
 
   const getDashboardStats = unstable_cache(
-    () => getDashboardStatsUncached(gymId),
-    ["dashboard-stats", gymId],
+    () => getDashboardStatsUncached(gymId, { from, to }),
+    ["dashboard-stats", gymId, from.toISOString(), to.toISOString()],
     { revalidate: 60, tags: ["dashboard", `dashboard-gym-${gymId}`] }
   );
 
@@ -247,22 +334,45 @@ export default async function DashboardPage() {
       {/* Light: defined “canvas” so metrics don’t float on blank white; dark: flat (tokens handle depth) */}
       <div className="space-y-6 rounded-2xl border border-border bg-card p-4 shadow-md ring-1 ring-border md:p-6 dark:rounded-none dark:border-0 dark:bg-transparent dark:p-0 dark:shadow-none dark:ring-0">
       <DashboardPageHeader
-        title="Dashboard"
-        description="Performance overview"
-        actions={<RefreshButton onRefresh={revalidateDashboard} />}
+        title={`Welcome back${session?.user?.name ? `, ${session.user.name.split(" ")[0]}` : ""}`}
+        description="Here is what is happening at your gym today"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <DashboardPeriodFilter />
+            <RefreshButton onRefresh={revalidateDashboard} />
+          </div>
+        }
       />
 
       <div className="flex flex-wrap gap-2">
         <Button asChild className="shadow-sm">
-          <Link href="/dashboard/payments">
-            <DollarSign className="h-4 w-4" />
-            Add payment
+          <Link href="/dashboard/members/new">
+            <UserPlus className="h-4 w-4" />
+            Add member
           </Link>
         </Button>
         <Button variant="outline" asChild className="bg-background shadow-sm">
-          <Link href="/dashboard/members/new">
-            <Users className="h-4 w-4" />
-            New member
+          <Link href="/dashboard/payments">
+            <Wallet className="h-4 w-4" />
+            Record payment
+          </Link>
+        </Button>
+        <Button variant="outline" asChild className="bg-background shadow-sm">
+          <Link href="/dashboard/attendance">
+            <ClipboardCheck className="h-4 w-4" />
+            Mark attendance
+          </Link>
+        </Button>
+        <Button variant="outline" asChild className="bg-background shadow-sm">
+          <Link href="/dashboard/renewals">
+            <RefreshCw className="h-4 w-4" />
+            Renew membership
+          </Link>
+        </Button>
+        <Button variant="outline" asChild className="bg-background shadow-sm">
+          <Link href="/dashboard/export">
+            <Download className="h-4 w-4" />
+            Download member data
           </Link>
         </Button>
       </div>
@@ -292,6 +402,94 @@ export default async function DashboardPage() {
           icon={Calendar}
           variant={stats.expiringThisWeek > 10 ? "warning" : "default"}
         />
+      </div>
+
+      <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-5">
+        <StatCard
+          title="Revenue (period)"
+          value={formatCurrency(stats.period.revenue)}
+          icon={TrendingUp}
+          variant={stats.period.revenue > 0 ? "success" : "default"}
+        />
+        <StatCard
+          title="Pending Payments"
+          value={
+            stats.pendingPayments.count === 0
+              ? "Clear"
+              : formatCurrency(stats.pendingPayments.amount)
+          }
+          icon={AlertCircle}
+          variant={stats.pendingPayments.count > 0 ? "warning" : "success"}
+        />
+        <StatCard
+          title="Today's Attendance"
+          value={stats.todayAttendance.toString()}
+          icon={ClipboardCheck}
+          variant={stats.todayAttendance > 0 ? "success" : "default"}
+        />
+        <StatCard
+          title="New Registrations"
+          value={stats.period.newRegistrations.toString()}
+          icon={UserPlus}
+          variant={stats.period.newRegistrations > 0 ? "success" : "default"}
+        />
+        <StatCard
+          title="Expired Memberships"
+          value={stats.expiredMembers.toString()}
+          icon={UserX}
+          variant={stats.expiredMembers > 0 ? "warning" : "default"}
+        />
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Clock className="h-4 w-4" />
+              Today at a glance
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p className="flex items-center justify-between">
+              <span className="text-muted-foreground">Attendance today</span>
+              <span className="font-semibold">{stats.todayAttendance} check-ins</span>
+            </p>
+            <p className="flex items-center justify-between">
+              <span className="text-muted-foreground">Memberships expiring this week</span>
+              <span className="font-semibold">{stats.expiringThisWeek}</span>
+            </p>
+            <p className="flex items-center justify-between">
+              <span className="text-muted-foreground">New members this month</span>
+              <span className="font-semibold">{stats.monthlyRegistrations}</span>
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Cake className="h-4 w-4" />
+              Birthdays today
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm">
+            {stats.birthdaysToday.length === 0 ? (
+              <p className="text-muted-foreground">No member birthdays today.</p>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-muted-foreground">
+                  Wish them a happy birthday:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {stats.birthdaysToday.map((member) => (
+                    <Badge key={member.id} variant="secondary">
+                      {member.name}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
       </div>
 

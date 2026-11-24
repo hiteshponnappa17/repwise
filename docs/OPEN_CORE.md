@@ -2,14 +2,14 @@
 
 What this **public** repository includes and what is hosted separately.
 
-## In this repo (Fitness360 / `gymkhana`)
+## In this repo (Rewise / `gymkhana`)
 
 | Surface | Paths |
 |---------|--------|
 | Product app | `/login`, `/signup`, `/dashboard`, `/member` |
 | APIs | `/api/*` (tenant-scoped gym operations) |
 | Self-host | `packages/cli`, `docker-compose.yml`, Prisma schema + migrations |
-| Optional integrator APIs | `/api/agent/*`, `/api/mcp` when `ENABLE_AGENT_API=true` |
+| Member portal | `/member` |
 
 Self-hosters deploy this repo on their own infrastructure. White-label via `NEXT_PUBLIC_APP_NAME`.
 

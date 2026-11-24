@@ -1,5 +1,5 @@
 /* Minimal PWA service worker — cache shell only */
-const CACHE = "fitness360-shell-v1";
+const CACHE = "rewise-shell-v1";
 const SHELL = ["/dashboard", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
