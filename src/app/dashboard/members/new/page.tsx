@@ -144,7 +144,7 @@ function NewMemberForm() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       {/* Header */}
       <div className="flex items-center gap-4">
         <Link
@@ -520,7 +520,7 @@ function NewMemberForm() {
                     }
                     className="w-4 h-4 rounded border-input text-blue-600 focus:ring-blue-500"
                   />
-                  <span className="text-sm text-foreground font-medium">Student / Rewise Plan (2 people)</span>
+                  <span className="text-sm text-foreground font-medium">Student / Repwise Plan (2 people)</span>
                 </label>
               </div>
             </div>

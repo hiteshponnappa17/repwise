@@ -1,14 +1,14 @@
-/** Upstream source repository — override with REWISE_GIT_URL for forks. */
+/** Upstream source repository — override with REPWISE_GIT_URL for forks. */
 export const DEFAULT_REPO_URL = "https://github.com/fitness360/fitness360.git";
 
 /** Default clone directory (no spaces — avoids npm/Next.js path issues). */
-export const DEFAULT_CLONE_DIR = "rewise";
+export const DEFAULT_CLONE_DIR = "repwise";
 
 /** package.json `name` for the app root. */
-export const APP_PACKAGE_NAME = "rewise";
+export const APP_PACKAGE_NAME = "repwise";
 
 export function resolveRepoUrl() {
-  const fromEnv = process.env.REWISE_GIT_URL?.trim();
+  const fromEnv = process.env.REPWISE_GIT_URL?.trim();
   if (fromEnv) return fromEnv.replace(/\/$/, "");
   return DEFAULT_REPO_URL;
 }
@@ -21,9 +21,9 @@ export function warnIfPathHasSpaces(dir) {
    ${dir}
 
    Many tools (git, npm, Next.js) work more reliably from a path like:
-   ~/rewise-app
+   ~/repwise-app
 
    To move an existing clone:
-   mv "${dir}" ~/rewise-app && cd ~/rewise-app
+   mv "${dir}" ~/repwise-app && cd ~/repwise-app
 `);
 }

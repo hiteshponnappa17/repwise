@@ -1,11 +1,11 @@
 {
-  "name": "@rewise/cli",
+  "name": "@repwise/cli",
   "version": "1.0.0",
-  "description": "One-command local install and setup for Rewise",
+  "description": "One-command local install and setup for Repwise",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
-    "rewise": "./bin/rewise.js"
+    "repwise": "./bin/repwise.js"
   },
   "files": [
     "bin",
@@ -20,7 +20,7 @@
     "directory": "packages/cli"
   },
   "keywords": [
-    "rewise",
+    "repwise",
     "gym",
     "self-host",
     "cli"

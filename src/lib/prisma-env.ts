@@ -16,9 +16,30 @@ function isPoolerUrl(url: string): boolean {
   );
 }
 
+/**
+ * Composer injects the provisioned Postgres into the service process as
+ * `COMPOSER_<...>_DB_URL`, derived from the dependency name; the exact prefix
+ * depends on the module path, so accept whichever one is present. This is the
+ * production connection string: no DATABASE_URL is stored in the repo or in a
+ * project variable when the database comes from module.ts.
+ */
+export function getComposerDatabaseUrl(): string | undefined {
+  const direct = readEnvVar("COMPOSER_DB_URL");
+  if (direct) return direct;
+
+  const injected = Object.keys(process.env).find(
+    (name) => name.startsWith("COMPOSER_") && name.endsWith("_DB_URL"),
+  );
+  return injected ? readEnvVar(injected) : undefined;
+}
+
 /** Runtime URL for Next.js / PrismaClient (transaction pooler when available). */
 export function getRuntimeDatabaseUrl(): string | undefined {
-  const url = readEnvVar("DATABASE_URL");
+  // The Composer-provisioned database wins whenever it is injected: a stray
+  // DATABASE_URL (a developer .env copied into a build, a leftover project
+  // variable) must never point a deployed service at someone's laptop. Without
+  // it, DATABASE_URL is the local dev / self-hosting escape hatch.
+  const url = getComposerDatabaseUrl() ?? readEnvVar("DATABASE_URL");
   if (!url) return undefined;
 
   if (!isPoolerUrl(url)) {

@@ -47,13 +47,20 @@ export async function requestPasswordResetHandler(request: NextRequest) {
 
   await sendTransactionalEmail({
     to: user.email ?? (user.contactNumber.includes("@") ? user.contactNumber : undefined),
-    subject: "Reset your Rewise password",
+    subject: "Reset your Repwise password",
     text: `Use this link to reset your password (valid 1 hour): ${resetUrl}`,
   }).catch(() => {});
 
+  // Never gate a reset token on NODE_ENV alone: a development build exposed through a tunnel
+  // would hand the token to any unauthenticated caller who knows an account identifier.
+  // Opt in explicitly for local testing.
+  const exposeDevToken =
+    process.env.NODE_ENV === "development" &&
+    process.env.EXPOSE_DEV_RESET_TOKEN === "true";
+
   return NextResponse.json({
     success: true,
-    ...(process.env.NODE_ENV === "development" && { resetUrl }),
+    ...(exposeDevToken && { resetUrl }),
   });
 }
 
@@ -70,13 +77,15 @@ export async function completePasswordResetHandler(request: NextRequest) {
   const bcrypt = await import("bcryptjs");
   const passwordHash = await bcrypt.hash(parsed.data.password, 12);
 
+  // Burn every outstanding token for this user, not just the one used: an older, still-valid
+  // token must not be replayable after the password has already been changed.
   await prisma.$transaction([
     prisma.user.update({
       where: { id: row.userId },
       data: { passwordHash, mustChangePassword: false, lastPasswordChange: new Date() },
     }),
-    prisma.passwordResetToken.update({
-      where: { id: row.id },
+    prisma.passwordResetToken.updateMany({
+      where: { userId: row.userId, usedAt: null },
       data: { usedAt: new Date() },
     }),
   ]);

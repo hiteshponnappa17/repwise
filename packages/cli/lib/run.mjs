@@ -25,12 +25,12 @@ export async function waitForPostgres(maxAttempts = 30) {
     try {
       const out = runCapture("docker", [
         "exec",
-        "rewise-pg",
+        "repwise-pg",
         "pg_isready",
         "-U",
-        "rewise",
+        "repwise",
         "-d",
-        "rewise",
+        "repwise",
       ]);
       if (out.includes("accepting connections")) return;
     } catch {

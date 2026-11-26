@@ -36,7 +36,7 @@ function resolveTargetDir(args) {
     warnIfPathHasSpaces(cwd);
     if (readPackageName(cwd) === APP_PACKAGE_NAME) return cwd;
     throw new Error(
-      `--here requires running inside the Rewise repository (package.json name: ${APP_PACKAGE_NAME})`,
+      `--here requires running inside the Repwise repository (package.json name: ${APP_PACKAGE_NAME})`,
     );
   }
 
@@ -54,11 +54,11 @@ function cloneRepo(targetDir) {
       console.log(`→ Using existing clone at ${targetDir}`);
       return;
     }
-    throw new Error(`Directory exists and is not a Rewise app: ${targetDir}`);
+    throw new Error(`Directory exists and is not a Repwise app: ${targetDir}`);
   }
 
   if (!commandExists("git")) {
-    throw new Error("git is required to clone Rewise. Install git or clone manually.");
+    throw new Error("git is required to clone Repwise. Install git or clone manually.");
   }
 
   console.log(`→ Cloning ${REPO_URL} into ${targetDir}`);
@@ -85,7 +85,7 @@ function startPostgres(appRoot) {
 }
 
 export async function runInit(args = []) {
-  console.log("\n🏋️  Rewise — local setup\n");
+  console.log("\n🏋️  Repwise — local setup\n");
 
   if (!nodeVersionOk()) {
     throw new Error(`Node.js >= 24 required (current: ${process.version})`);
@@ -100,7 +100,7 @@ export async function runInit(args = []) {
   }
 
   if (readPackageName(targetDir) !== APP_PACKAGE_NAME) {
-    throw new Error(`Not a Rewise app directory: ${targetDir}`);
+    throw new Error(`Not a Repwise app directory: ${targetDir}`);
   }
 
   console.log(`→ App directory: ${targetDir}`);
@@ -128,7 +128,7 @@ export async function runInit(args = []) {
   run("npm", ["run", "db:seed"], { cwd: targetDir });
 
   console.log(`
-✓ Rewise is ready!
+✓ Repwise is ready!
 
   cd ${targetDir === process.cwd() ? "." : targetDir}
   npm run dev

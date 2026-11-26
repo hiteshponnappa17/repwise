@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
-import { Plus, Search, RefreshCw, AlertCircle, Users, TrendingDown } from "lucide-react";
+import { Plus, Search, RefreshCw, AlertCircle, Users, X } from "lucide-react";
 import { Pagination } from "@/components/ui/pagination";
 import { MemberCardSkeleton, MemberTableSkeleton } from "@/components/ui/loading-skeleton";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SelectNative } from "@/components/ui/select-native";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { triggerMemberUpdate } from "@/lib/sidebar-events";
 
@@ -47,6 +55,15 @@ interface Member {
   }>;
 }
 
+function initials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
 export default function MembersPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [search, setSearch] = useState("");
@@ -78,19 +95,15 @@ export default function MembersPage() {
   // Use backend API
   const membersUrl = `${API_URL}/members?${params}`;
 
-  const { data: readinessData } = useSWR<{
-    highChurn: { memberId: string; memberName: string; churnRisk: number; riskLevel: string }[];
-    calibration: { sampleSize: number; recoveryRate: number };
-  }>("/api/analytics/member-readiness?limit=8", fetcher, {
-    revalidateOnFocus: false,
-  });
-
+  // Cached-first. Revisiting this module inside the dedupe window renders the rows with no
+  // request at all (it used to refetch on every mount, including coming back from a member
+  // page). Past that window the cached rows paint immediately and SWR revalidates in the
+  // background. Admissions and edits still invalidate this key through globalMutate/events.
   const { data, isLoading, error, mutate: fetchMembers } = useSWR(membersUrl, fetcher, {
     shouldRetryOnError: false,
     revalidateOnFocus: false,
-    revalidateOnMount: true, // Always refetch when page mounts (e.g. after new admission on Payments)
-    dedupingInterval: 2000, // Shorter dedupe so new members show sooner
-    keepPreviousData: true, // Keep showing old data while fetching new
+    dedupingInterval: 15000,
+    keepPreviousData: true,
   });
 
   useEffect(() => {
@@ -114,194 +127,208 @@ export default function MembersPage() {
     }
   }, [data]);
 
-  const getStatusVariant = (status: string): "default" | "secondary" | "destructive" | "outline" => {
-    const variants = {
-      ACTIVE: "default" as const,
-      EXPIRED: "destructive" as const,
-    };
-    return variants[status as keyof typeof variants] || "default";
+  const getStatusVariant = (
+    status: string
+  ): "success" | "destructive" | "secondary" => {
+    if (status === "ACTIVE") return "success";
+    if (status === "EXPIRED") return "destructive";
+    return "secondary";
   };
 
   const getExpiryStatus = (endDate: string) => {
     const days = getDaysUntil(endDate);
-    if (days < 0) return { text: "Expired", color: "text-red-600 dark:text-red-400" };
-    if (days === 0) return { text: "Today", color: "text-amber-600 dark:text-amber-400" };
-    if (days <= 7) return { text: `${days}d left`, color: "text-amber-600 dark:text-amber-400" };
+    if (days < 0) return { text: "Expired", color: "text-destructive" };
+    if (days === 0) return { text: "Today", color: "text-warning" };
+    if (days <= 7) return { text: `${days}d left`, color: "text-warning" };
     return { text: formatDate(endDate), color: "text-muted-foreground" };
+  };
+
+  const hasFilters = search !== "" || expiryFilter !== "" || statusFilter !== "ACTIVE";
+
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter("ACTIVE");
+    setExpiryFilter("");
+    setSortBy("joinDate_desc");
   };
 
   if (error) {
     return (
-      <div className="space-y-4 sm:space-y-6">
+      <div className="page-stack">
         <DashboardPageHeader
           title="Members"
           description="Manage your gym members and their memberships"
         />
-        <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-2xl p-8 text-center">
-          <div className="flex justify-center mb-4">
-              <div className="bg-red-100 dark:bg-red-900/30 rounded-full p-4">
-              <AlertCircle className="h-8 w-8 text-red-600" />
-            </div>
-          </div>
-          <h3 className="text-lg font-semibold text-red-900 dark:text-red-100 mb-2">Failed to load members</h3>
-          <p className="text-sm text-red-700 dark:text-red-300 mb-6">
-            {error?.message || "An error occurred while fetching members"}
-          </p>
-          <Button
-            onClick={() => fetchMembers()}
-            className="inline-flex items-center gap-2 bg-red-600 text-white px-6 py-3 rounded-xl hover:bg-red-700 transition-colors font-semibold"
-          >
-            <RefreshCw className="h-5 w-5" />
-            Retry
-          </Button>
-        </div>
+        <Card>
+          <CardContent className="py-10 text-center">
+            <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-destructive/10">
+              <AlertCircle className="size-5 text-destructive" aria-hidden />
+            </span>
+            <h2 className="mt-3 text-[15px] font-semibold">Could not load members</h2>
+            <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
+              {error?.message || "An error occurred while fetching members"}
+            </p>
+            <Button onClick={() => fetchMembers()} className="mt-4">
+              <RefreshCw className="size-4" aria-hidden />
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       <DashboardPageHeader
         title="Members"
-        description="Manage gym members"
+        description="Everyone registered at the gym, with their plan and expiry."
+        meta={
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+            <span className="tabular-nums font-medium text-foreground">
+              {pagination.total}
+            </span>
+            <span>{pagination.total === 1 ? "member" : "members"}</span>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs transition-colors hover:bg-muted"
+              >
+                Clear filters
+                <X className="size-3" aria-hidden />
+              </button>
+            )}
+          </div>
+        }
         actions={
           <>
             <Button
               variant="outline"
               onClick={() => fetchMembers()}
               disabled={isLoading}
+              aria-label="Refresh members"
             >
-              <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+              <RefreshCw className={isLoading ? "size-4 animate-spin" : "size-4"} aria-hidden />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
             <Button asChild>
               <Link href="/dashboard/members/new">
-                <Plus className="h-4 w-4" />
-                Add Member
+                <Plus className="size-4" aria-hidden />
+                Add member
               </Link>
             </Button>
           </>
         }
       />
 
-      {readinessData && readinessData.highChurn.length > 0 && (
-        <Card className="border-amber-500/40 bg-amber-500/5">
-          <CardContent className="pt-4 pb-4">
-            <div className="flex items-start gap-3">
-              <TrendingDown className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium">
-                  {readinessData.highChurn.length} member
-                  {readinessData.highChurn.length === 1 ? "" : "s"} at elevated lapse risk
-                  (precomputed)
-                </p>
-                <ul className="mt-2 text-xs text-muted-foreground space-y-1">
-                  {readinessData.highChurn.slice(0, 5).map((m) => (
-                    <li key={m.memberId}>
-                      <Link
-                        href={`/dashboard/members/${m.memberId}`}
-                        className="text-foreground hover:underline font-medium"
-                      >
-                        {m.memberName}
-                      </Link>
-                      {" — "}
-                      lapse risk {m.churnRisk}/100 ({m.riskLevel.replace("_", " ")})
-                    </li>
-                  ))}
-                </ul>
-                <Button variant="link" className="h-auto p-0 mt-2 text-xs" asChild>
-                  <Link href="/dashboard/renewals">Open recovery queue →</Link>
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Filters */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex flex-col gap-4">
-            {/* Search Bar */}
-            <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <Input
-                type="text"
-                placeholder="Search by name, phone, or Member ID..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 h-10 w-full"
-              />
-            </div>
-            
-            {/* Filters Row */}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <SelectNative
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-10 px-3 text-sm border border-input rounded-md focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background flex-1 min-w-[120px]"
-              >
-                <option value="">All Status</option>
-                <option value="ACTIVE">Active</option>
-                <option value="EXPIRED">Expired</option>
-              </SelectNative>
-              
-              <SelectNative
-                value={expiryFilter}
-                onChange={(e) => setExpiryFilter(e.target.value)}
-                className="h-10 px-3 text-sm border border-input rounded-md focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background flex-1 min-w-[140px]"
-                title="Filter by membership expiry"
-              >
-                <option value="">All Expiry</option>
-                <optgroup label="Expired (past)">
-                  <option value="expired_7">Expired in last 7 days</option>
-                  <option value="expired_30">Expired in last 30 days</option>
-                </optgroup>
-                <optgroup label="About to expire (future)">
-                  <option value="expires_7">Expires in next 7 days</option>
-                  <option value="expires_30">Expires in next 30 days</option>
-                </optgroup>
-              </SelectNative>
-              
-              <SelectNative
-                id="sort-select"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="h-10 px-3 text-sm border border-input rounded-md focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background flex-1 min-w-[130px]"
-              >
-                <option value="joinDate_desc">Newest first</option>
-                <option value="joinDate_asc">Oldest first</option>
-                <option value="name_asc">Name A–Z</option>
-                <option value="name_desc">Name Z–A</option>
-              </SelectNative>
-            </div>
+      <Card className="py-4">
+        <CardContent className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative w-full lg:max-w-sm">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              placeholder="Search name, phone or member ID"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+              aria-label="Search members"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:ml-auto lg:w-auto lg:grid-cols-3">
+            <SelectNative
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by status"
+              className="sm:w-32"
+            >
+              <option value="">All status</option>
+              <option value="ACTIVE">Active</option>
+              <option value="EXPIRED">Expired</option>
+            </SelectNative>
+
+            <SelectNative
+              value={expiryFilter}
+              onChange={(e) => setExpiryFilter(e.target.value)}
+              aria-label="Filter by membership expiry"
+              className="sm:w-44"
+            >
+              <option value="">All expiry</option>
+              <optgroup label="Expired (past)">
+                <option value="expired_7">Expired in last 7 days</option>
+                <option value="expired_30">Expired in last 30 days</option>
+              </optgroup>
+              <optgroup label="About to expire (future)">
+                <option value="expires_7">Expires in next 7 days</option>
+                <option value="expires_30">Expires in next 30 days</option>
+              </optgroup>
+            </SelectNative>
+
+            <SelectNative
+              id="sort-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort members"
+              className="sm:w-36"
+            >
+              <option value="joinDate_desc">Newest first</option>
+              <option value="joinDate_asc">Oldest first</option>
+              <option value="name_asc">Name A–Z</option>
+              <option value="name_desc">Name Z–A</option>
+            </SelectNative>
           </div>
         </CardContent>
       </Card>
 
       {/* Members Table / Cards */}
-      <Card className="p-0">
-        {isLoading ? (
+      <Card className="overflow-hidden py-0">
+        {isLoading && members.length === 0 ? (
           <>
-            {/* Desktop Skeleton */}
-            <div className="hidden sm:block">
+            <div className="hidden md:block">
               <MemberTableSkeleton />
             </div>
-            {/* Mobile Skeleton */}
-            <div className="block sm:hidden p-4 space-y-4">
+            <div className="block space-y-4 p-4 md:hidden">
               {[1, 2, 3, 4, 5].map((i) => (
                 <MemberCardSkeleton key={i} />
               ))}
             </div>
           </>
         ) : members.length === 0 ? (
-          <div className="p-12 text-center text-muted-foreground font-medium">
-            No members found. Add your first member to get started!
+          <div className="px-6 py-14 text-center">
+            <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-muted">
+              <Users className="size-5 text-muted-foreground" aria-hidden />
+            </span>
+            <h2 className="mt-3 text-[15px] font-semibold">
+              {hasFilters ? "No members match these filters" : "No members yet"}
+            </h2>
+            <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
+              {hasFilters
+                ? "Try a different search term or clear the filters to see everyone."
+                : "Add the first member to start tracking memberships, payments and renewals."}
+            </p>
+            <div className="mt-4 flex justify-center gap-2">
+              {hasFilters && (
+                <Button variant="outline" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              )}
+              <Button asChild>
+                <Link href="/dashboard/members/new">
+                  <Plus className="size-4" aria-hidden />
+                  Add member
+                </Link>
+              </Button>
+            </div>
           </div>
         ) : (
           <>
             {/* Mobile: Card layout */}
-            <div className="md:hidden divide-y divide-border">
+            <div className="divide-y divide-border md:hidden">
               {members.map((member) => {
                 const currentMembership = member.Membership?.[0];
                 const expiryStatus = currentMembership
@@ -311,65 +338,56 @@ export default function MembersPage() {
                   <Link
                     key={member.id}
                     href={`/dashboard/members/${member.id}`}
-                    className="block p-4 hover:bg-muted/50 transition-colors active:bg-muted"
+                    className="flex items-start justify-between gap-3 p-4 transition-colors hover:bg-muted/40 active:bg-muted"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium truncate">
+                    <span className="flex min-w-0 flex-1 gap-3">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
+                        {initials(member.name)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-[13px] font-medium">
                             {member.name}
                           </span>
-                          <Badge variant="secondary" className="font-mono shrink-0">
-                            {member.id}
+                          <Badge
+                            variant={getStatusVariant(member.status)}
+                            className="shrink-0"
+                          >
+                            {member.status === "ACTIVE" ? "Active" : "Expired"}
                           </Badge>
-                          <Badge variant={getStatusVariant(member.status)} className="shrink-0">
-                            {member.status}
-                          </Badge>
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground">
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                           {member.phone}
-                          {currentMembership && (
-                            <span className="ml-2">
-                              · {currentMembership.Plan.name} · {expiryStatus?.text}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <span className="text-primary font-semibold text-sm shrink-0">View →</span>
-                    </div>
+                          {currentMembership && ` · ${currentMembership.Plan.name}`}
+                        </span>
+                        {expiryStatus && (
+                          <span className={`mt-0.5 block text-xs ${expiryStatus.color}`}>
+                            {expiryStatus.text}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-primary">View</span>
                   </Link>
                 );
               })}
             </div>
+
             {/* Desktop: Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="min-w-full divide-y divide-border">
-                <thead className="bg-muted/50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Member
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Member ID
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Contact
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Current Plan
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Expiry
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Status
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Member</TableHead>
+                    <TableHead>Member ID</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Plan</TableHead>
+                    <TableHead>Expiry</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {members.map((member) => {
                     const currentMembership = member.Membership?.[0];
                     const expiryStatus = currentMembership
@@ -377,68 +395,66 @@ export default function MembersPage() {
                       : null;
 
                     return (
-                      <tr key={member.id} className="hover:bg-muted/50 transition-colors">
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          <div>
-                            <div className="text-sm font-medium">
-                              {member.name}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              Joined {formatDate(member.joinDate)}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          <Badge variant="secondary" className="font-mono">
-                            {member.id}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          <div className="text-sm">
-                            {member.phone}
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          {currentMembership ? (
-                            <div>
-                              <div className="text-sm">
-                                {currentMembership.Plan.name}
+                      <TableRow key={member.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
+                              {initials(member.name)}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-[13px] font-medium">
+                                {member.name}
                               </div>
                               <div className="text-xs text-muted-foreground">
+                                Joined {formatDate(member.joinDate)}
+                              </div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            {member.id}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-[13px]">{member.phone}</TableCell>
+                        <TableCell>
+                          {currentMembership ? (
+                            <div>
+                              <div className="text-[13px]">{currentMembership.Plan.name}</div>
+                              <div className="text-xs text-muted-foreground tabular-nums">
                                 {formatCurrency(currentMembership.amount)}
                               </div>
                             </div>
                           ) : (
-                            <span className="text-sm text-muted-foreground">
+                            <span className="text-[13px] text-muted-foreground">
                               No active plan
                             </span>
                           )}
-                        </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          {expiryStatus && (
-                            <span className={`text-sm font-medium ${expiryStatus.color}`}>
+                        </TableCell>
+                        <TableCell>
+                          {expiryStatus ? (
+                            <span className={`text-[13px] ${expiryStatus.color}`}>
                               {expiryStatus.text}
                             </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
                           )}
-                        </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
+                        </TableCell>
+                        <TableCell>
                           <Badge variant={getStatusVariant(member.status)}>
-                            {member.status}
+                            {member.status === "ACTIVE" ? "Active" : "Expired"}
                           </Badge>
-                        </td>
-                        <td className="px-4 py-4 whitespace-nowrap text-sm">
-                          <Link
-                            href={`/dashboard/members/${member.id}`}
-                            className="text-primary hover:underline font-semibold"
-                          >
-                            View
-                          </Link>
-                        </td>
-                      </tr>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button asChild variant="ghost" size="sm">
+                            <Link href={`/dashboard/members/${member.id}`}>View</Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}
@@ -446,17 +462,14 @@ export default function MembersPage() {
 
       {/* Pagination */}
       {!isLoading && pagination.total > 0 && (
-        <Card>
-          <CardContent className="pt-6">
-            <Pagination
-              currentPage={page}
-              totalPages={pagination.totalPages}
-              onPageChange={setPage}
-              totalItems={pagination.total}
-              itemsPerPage={pagination.limit}
-            />
-          </CardContent>
-        </Card>
+        <Pagination
+          currentPage={page}
+          totalPages={pagination.totalPages}
+          onPageChange={setPage}
+          totalItems={pagination.total}
+          itemsPerPage={pagination.limit}
+          className="px-1"
+        />
       )}
     </div>
   );

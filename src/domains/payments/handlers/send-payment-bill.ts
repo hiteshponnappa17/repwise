@@ -29,7 +29,7 @@ function formatBillMessage(
   }
 ): string {
   if (type === "admission") {
-    return `🎉 *Welcome to Rewise!* 🎉
+    return `🎉 *Welcome to Repwise!* 🎉
 
 👤 *Member Details*
 ━━━━━━━━━━━━━━━━━━
@@ -44,7 +44,7 @@ function formatBillMessage(
 
 📞 *Contact Us*
 Contact the front desk for any assistance.
-Team Rewise
+Team Repwise
 
 _Let's achieve your fitness goals together!_ 🏋️‍♂️`;
   }
@@ -65,7 +65,7 @@ _Let's achieve your fitness goals together!_ 🏋️‍♂️`;
 
 📞 *Contact Us*
 Contact the front desk for any assistance.
-Team Rewise
+Team Repwise
 
 _Keep pushing towards your goals!_ 💪`;
 }
@@ -191,7 +191,7 @@ export async function sendPaymentBillHandler(
           memberName: payment.Member.name,
           amount: Number(payment.amount),
           paymentDate: validFrom,
-          gymName: gym?.name ?? "Rewise",
+          gymName: gym?.name ?? "Repwise",
         }).catch(() => {});
       }
 

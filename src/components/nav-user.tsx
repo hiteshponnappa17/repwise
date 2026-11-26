@@ -11,7 +11,6 @@ import {
 import Link from "next/link"
 import { signOut, useSession } from "next-auth/react"
 
-import { Logo } from "@/components/logo"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,6 +27,15 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 
+function initials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("")
+}
+
 export function NavUser({
   user,
 }: {
@@ -41,6 +49,12 @@ export function NavUser({
   const { data: session } = useSession()
   const isAdmin = session?.user?.role === "ADMIN"
 
+  const avatar = (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[11px] font-semibold text-sidebar-accent-foreground">
+      {initials(user.name) || "U"}
+    </span>
+  )
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -50,33 +64,31 @@ export function NavUser({
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer"
             >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg">
-                <Logo size="lg" />
-              </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{user.name}</span>
-                <span className="text-muted-foreground truncate text-xs">
-                  {user.email}
+              {avatar}
+              <div className="grid flex-1 text-left leading-tight">
+                <span className="truncate text-[13px] font-medium text-sidebar-foreground">
+                  {user.name}
+                </span>
+                <span className="truncate text-[11px] text-sidebar-foreground/50">
+                  {isAdmin ? "Administrator" : "Staff member"}
                 </span>
               </div>
-              <EllipsisVertical className="ml-auto size-4" />
+              <EllipsisVertical className="ml-auto size-4 text-sidebar-foreground/40" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-xl"
             side={isMobile ? "bottom" : "right"}
             align="end"
-            sideOffset={4}
+            sideOffset={6}
           >
             <DropdownMenuLabel className="p-0 font-normal">
-              <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <div className="h-8 w-8 rounded-lg">
-                  <Logo size="lg" />
-                </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{user.name}</span>
+              <div className="flex items-center gap-2.5 px-1 py-2 text-left">
+                {avatar}
+                <div className="grid flex-1 leading-tight">
+                  <span className="truncate text-[13px] font-medium">{user.name}</span>
                   <span className="text-muted-foreground truncate text-xs">
-                    {user.email}
+                    {user.email || (isAdmin ? "Administrator" : "Staff member")}
                   </span>
                 </div>
               </div>
@@ -98,9 +110,9 @@ export function NavUser({
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild className="cursor-pointer">
-                <Link href="/dashboard/marketplace">
+                <Link href="/dashboard/settings?tab=plans">
                   <CreditCard />
-                  Billing & apps
+                  Plans & fees
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild className="cursor-pointer">

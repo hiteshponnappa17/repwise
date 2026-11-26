@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Rewise PostgreSQL backup.
+ * Repwise PostgreSQL backup.
  *
  * Creates a timestamped, compressed custom-format dump with pg_dump, writes an
  * atomic status file, prunes old backups and logs every run.
@@ -10,7 +10,7 @@
  *   BACKUP_DIR=/mnt/backups BACKUP_RETENTION_DAYS=30 npm run db:backup
  *
  * Schedule daily with cron, systemd timers, or Windows Task Scheduler:
- *   0 2 * * *  cd /path/to/rewise && /usr/bin/env node scripts/db-backup.mjs
+ *   0 2 * * *  cd /path/to/repwise && /usr/bin/env node scripts/db-backup.mjs
  *
  * IMPORTANT: BACKUP_DIR must NOT point at the same disk as the production
  * database. Mount external/network storage for real deployments.
@@ -64,7 +64,7 @@ function listBackups() {
   if (!fs.existsSync(backupDir)) return [];
   return fs
     .readdirSync(backupDir)
-    .filter((name) => /^rewise-\d{8}-\d{6}\.dump$/.test(name))
+    .filter((name) => /^repwise-\d{8}-\d{6}\.dump$/.test(name))
     .map((name) => {
       const stat = fs.statSync(path.join(backupDir, name));
       return {
@@ -110,7 +110,7 @@ function main() {
   const stamp = `${iso.slice(0, 10).replace(/-/g, "")}-${iso
     .slice(11, 19)
     .replace(/:/g, "")}`;
-  const fileName = `rewise-${stamp}.dump`;
+  const fileName = `repwise-${stamp}.dump`;
   const target = path.join(backupDir, fileName);
   const temp = `${target}.partial`;
 

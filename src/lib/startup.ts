@@ -9,7 +9,7 @@ import { createLogger } from "@/lib/logger";
 const logger = createLogger("lib-startup.ts");
 
 export async function initializeApp() {
-  logger.info("\n🚀 Initializing Rewise...\n");
+  logger.info("\n🚀 Initializing Repwise...\n");
 
   // Start error monitor
   const monitor = ErrorMonitor.getInstance();

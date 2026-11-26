@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Legacy “Billing” menu → Razorpay / marketplace payment apps */
+/** Legacy “Billing” menu → plans and fees in Settings */
 export default function SettingsBillingRedirect() {
-  redirect("/dashboard/marketplace");
+  redirect("/dashboard/settings?tab=plans");
 }

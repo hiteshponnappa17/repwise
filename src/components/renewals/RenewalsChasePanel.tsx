@@ -401,7 +401,7 @@ export function RenewalsChasePanel() {
                           </Badge>
                           {step.isOverdue && (
                             <Badge variant="outline" className="gap-1" asChild>
-                              <Link href="/dashboard/overdue">
+                              <Link href="/dashboard/renewals?bucket=expired">
                                 <AlertTriangle className="h-3 w-3" />
                                 Overdue
                               </Link>

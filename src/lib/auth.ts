@@ -3,6 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import GitHub from "next-auth/providers/github";
 import type { JWT } from "next-auth/jwt";
+import type { Session } from "next-auth";
 import { encode as encodeJwt } from "@auth/core/jwt";
 import { compare } from "bcryptjs";
 import { prisma } from "./prisma";
@@ -33,12 +34,39 @@ function oauthConfigured(): boolean {
   );
 }
 
+/**
+ * Linking a social identity to an existing account by matching email is only safe when the
+ * provider proves the address. It is opt-in (ALLOW_OAUTH_EMAIL_LINKING=true) so a provider that
+ * returns unverified emails cannot be used to take over a password account.
+ */
+const allowOAuthEmailLinking = process.env.ALLOW_OAUTH_EMAIL_LINKING === "true";
+
+/**
+ * AccountMembership is the authoritative multi-org role (ADR-002), but API permission checks read
+ * `session.user.role`. Derive that claim from the active account's membership so demoting a user
+ * to STAFF actually removes admin capabilities; fall back to the legacy User.role when the user
+ * has no membership for their account.
+ */
+async function resolveEffectiveRole(
+  userId: string,
+  legacyRole: Role,
+  accountId: string | null,
+): Promise<Role> {
+  if (!accountId) return legacyRole;
+  const membership = await prisma.accountMembership.findUnique({
+    where: { userId_accountId: { userId, accountId } },
+    select: { role: true, isActive: true },
+  });
+  if (!membership?.isActive) return legacyRole;
+  return membership.role === "STAFF" ? "SUB_ADMIN" : "ADMIN";
+}
+
 const googleProvider =
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
     ? Google({
         clientId: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        allowDangerousEmailAccountLinking: true,
+        allowDangerousEmailAccountLinking: allowOAuthEmailLinking,
       })
     : null;
 
@@ -47,11 +75,11 @@ const githubProvider =
     ? GitHub({
         clientId: process.env.GITHUB_CLIENT_ID,
         clientSecret: process.env.GITHUB_CLIENT_SECRET,
-        allowDangerousEmailAccountLinking: true,
+        allowDangerousEmailAccountLinking: allowOAuthEmailLinking,
       })
     : null;
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+const nextAuth = NextAuth({
   secret: process.env.NEXTAUTH_SECRET,
   trustHost: true,
   session: {
@@ -130,7 +158,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           email: user.email ?? undefined,
           contactNumber: user.contactNumber,
           name: user.name,
-          role: user.role,
+          role: await resolveEffectiveRole(user.id, user.role, user.accountId),
           isActive: user.isActive,
           rememberMe,
         };
@@ -171,7 +199,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         user.id = dbUser.id;
         user.name = dbUser.name;
-        user.role = dbUser.role;
+        user.role = await resolveEffectiveRole(dbUser.id, dbUser.role, dbUser.accountId);
         user.isActive = dbUser.isActive;
         return true;
       } catch {
@@ -179,7 +207,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
     },
     async jwt({ token, user }) {
-      const REFRESH_MS = 5 * 60 * 1000;
+      // How long a DB-verified claim (isActive, lastPasswordChange) may be reused before the
+      // token is re-checked. 60s bounds the propagation window for deactivation and password
+      // rotation; override with AUTH_SESSION_REVALIDATE_MS when a different trade-off is needed.
+      const configuredRefresh = Number(process.env.AUTH_SESSION_REVALIDATE_MS);
+      const REFRESH_MS =
+        Number.isFinite(configuredRefresh) && configuredRefresh >= 0
+          ? configuredRefresh
+          : 60 * 1000;
       const now = Date.now();
 
       if (user) {
@@ -202,12 +237,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const dbUser = await prisma.user.findUnique({
           where: { id: token.id },
-          select: { isActive: true },
+          select: { isActive: true, lastPasswordChange: true, accountId: true, role: true },
         });
+
+        if (!dbUser) {
+          return null;
+        }
+
+        // A password reset must invalidate sessions minted before it, otherwise a stolen JWT
+        // survives the very action the user took to contain the compromise.
+        // `iat` has one-second granularity, so allow a 1s tolerance: a session created in the
+        // same second as the password change is new, not stale.
+        const issuedAtMs = typeof token.iat === "number" ? token.iat * 1000 : 0;
+        const passwordChangedAtMs = dbUser.lastPasswordChange?.getTime() ?? 0;
+        if (
+          passwordChangedAtMs > 0 &&
+          issuedAtMs > 0 &&
+          issuedAtMs + 1000 < passwordChangedAtMs
+        ) {
+          return null;
+        }
 
         return {
           ...token,
-          isActive: dbUser?.isActive ?? false,
+          role: await resolveEffectiveRole(token.id, dbUser.role, dbUser.accountId),
+          isActive: dbUser.isActive,
           isActiveCheckedAt: now,
         } as JWT;
       }
@@ -217,9 +271,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     session({ session, token }) {
       session.user.id = token.id as string;
       session.user.role = token.role as Role;
+      (session.user as { isActive?: boolean }).isActive = token.isActive;
       return session;
     },
   },
 });
+
+export const { handlers, signIn, signOut } = nextAuth;
+
+/**
+ * Every route and server component gates on `auth()`. Deactivation must therefore strip the
+ * session here: the jwt callback refreshes `isActive` from the database (bounded by
+ * AUTH_SESSION_REVALIDATE_MS), and a stale `true` claim must not keep a disabled account working.
+ */
+export async function auth(): Promise<Session | null> {
+  const session = await nextAuth.auth();
+  if (!session?.user) return session;
+  if ((session.user as { isActive?: boolean }).isActive === false) return null;
+  return session;
+}
 
 export { oauthConfigured };

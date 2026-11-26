@@ -98,7 +98,16 @@ export async function updateUserForAccount(
   if (name) updateData.name = name;
   if (role) updateData.role = role;
   if (typeof isActive === "boolean") updateData.isActive = isActive;
-  if (password) updateData.passwordHash = await hash(password, 12);
+  if (password) {
+    if (password.length < 8) {
+      return ApiErrors.validationError("Password must be at least 8 characters");
+    }
+    updateData.passwordHash = await hash(password, 12);
+    // Rotating a password must revoke sessions minted before it. Without this stamp the
+    // jwt callback has nothing to compare against and an admin-set password leaves every
+    // stolen/old session alive until natural expiry.
+    updateData.lastPasswordChange = new Date();
+  }
 
   const user = await prisma.user.update({
     where: { id: userId },

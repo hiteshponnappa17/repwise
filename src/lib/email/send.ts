@@ -12,7 +12,7 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<voi
   const apiKey = process.env.RESEND_API_KEY;
   const from =
     process.env.EMAIL_FROM ||
-    `${(process.env.NEXT_PUBLIC_APP_NAME || "Rewise").trim()} <noreply@rewise.app>`;
+    `${(process.env.NEXT_PUBLIC_APP_NAME || "Repwise").trim()} <noreply@repwise.app>`;
 
   if (!apiKey) {
     if (process.env.NODE_ENV === "development") {

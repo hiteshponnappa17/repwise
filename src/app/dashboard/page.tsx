@@ -1,823 +1,596 @@
-import { prisma } from "@/lib/prisma";
-import { formatCurrency, formatDate, getDaysUntil } from "@/lib/utils";
-import { MemberStatus, PaymentStatus, PaymentMethod } from "@prisma/client";
 import Link from "next/link";
-import { unstable_cache } from "next/cache";
-import { cookies } from "next/headers";
-import { auth } from "@/lib/auth";
-import { GYM_COOKIE_NAME } from "@/lib/gym-constants";
-import { resolveGymIdForUser } from "@/lib/gym-scope";
-import { Users, TrendingUp, Calendar, AlertCircle, UserX, DollarSign, RefreshCw, ClipboardCheck, UserPlus, Wallet, Cake, Download, Clock } from "lucide-react";
-import { CollectionDashboard } from "@/components/dashboard/collection-dashboard";
-import { CashflowWidgets } from "@/components/dashboard/cashflow-widgets";
-import { LeadsFollowUpPanel } from "@/components/leads/LeadsFollowUpPanel";
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
-import { RefreshableRupee } from "@/components/dashboard/refreshable-rupee";
-import { StatCard } from "@/components/dashboard/stat-card";
-import { RefreshButton } from "@/components/ui/refresh-button";
-import { DashboardPeriodFilter } from "@/components/dashboard/dashboard-period-filter";
-import { revalidateDashboard } from "@/app/actions";
+import {
+  Users,
+  UserCheck,
+  UserX,
+  CalendarClock,
+  UserPlus,
+  IndianRupee,
+  AlertCircle,
+  Receipt,
+  ArrowRight,
+} from "lucide-react";
+import { PaymentStatus, BillStatus } from "@prisma/client";
+
+import { prisma } from "@/lib/prisma";
+import { getDashboardContext } from "@/lib/dashboard-context";
+import { todayIST } from "@/lib/date-only";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { countActiveMembers } from "@/lib/queries/member-status";
 import { excludeTestUsers } from "@/lib/test-users";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatCard } from "@/components/dashboard/stat-card";
+import {
+  ChartLegend,
+  RevenueExpenseChart,
+  type CashflowPoint,
+} from "@/components/dashboard/revenue-expense-chart";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { countActiveMembers, countExpiredMembers } from "@/lib/queries/member-status";
+import { cn } from "@/lib/utils";
 
-async function getDashboardStatsUncached(
-  gymId: string,
-  range: { from: Date; to: Date },
-) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+/** Business dashboard: members, revenue, expenses and the work due this month. */
+export const dynamic = "force-dynamic";
 
-  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const nextMonthStart = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+const IST_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
-  const sevenDaysFromNow = new Date(today);
-  sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
-
-  const memberScope = { gymId, ...excludeTestUsers };
-
-  // Total members (all statuses, excluding test users)
-  const totalMembers = await prisma.member.count({
-    where: memberScope,
-  });
-
-  // Active members - those with VALID memberships (endDate >= today)
-  // BUSINESS RULE: Status is derived from membership validity, not status field
-  const activeMembers = await countActiveMembers(prisma, memberScope);
-
-  // Today's collections
-  const todayPayments = await prisma.payment.aggregate({
-    where: {
-      gymId,
-      receivedAt: {
-        gte: today,
-        lt: tomorrow,
-      },
-    },
-    _sum: {
-      amount: true,
-    },
-  });
-
-  // Expiring this week (excluding test users)
-  const expiringThisWeek = await prisma.membership.count({
-    where: {
-      gymId,
-      endDate: {
-        gte: today,
-        lt: sevenDaysFromNow,
-      },
-      Member: {
-        status: MemberStatus.ACTIVE,
-        ...memberScope,
-      },
-    },
-  });
-
-  // Today's renewals (excluding test users)
-  const todayRenewals = await prisma.membership.findMany({
-    where: {
-      gymId,
-      endDate: {
-        gte: today,
-        lt: tomorrow,
-      },
-      Member: {
-        status: MemberStatus.ACTIVE,
-        ...memberScope,
-      },
-    },
-    include: {
-      Member: true,
-      Plan: true,
-    },
-    orderBy: {
-      Member: {
-        name: 'asc',
-      },
-    },
-  });
-
-  // Recent payments
-  const recentPayments = await prisma.payment.findMany({
-    where: { gymId },
-    take: 5,
-    orderBy: {
-      receivedAt: 'desc',
-    },
-    include: {
-      Member: true,
-      User: true,
-    },
-  });
-
-  // Payment statistics
-  const paymentStats = await prisma.payment.aggregate({
-    where: { gymId },
-    _sum: {
-      amount: true,
-    },
-    _count: {
-      id: true,
-    },
-    _avg: {
-      amount: true,
-    },
-  });
-
-  // Get status breakdown
-  const statusBreakdown = await prisma.payment.groupBy({
-    where: { gymId },
-    by: ["status"],
-    _sum: {
-      amount: true,
-    },
-    _count: {
-      id: true,
-    },
-  });
-
-  // Get method breakdown
-  const methodBreakdown = await prisma.payment.groupBy({
-    where: { gymId },
-    by: ["method"],
-    _sum: {
-      amount: true,
-    },
-    _count: {
-      id: true,
-    },
-  });
-
-  // Get total collection by year (only COMPLETED payments)
-  const allCompletedPayments = await prisma.payment.findMany({
-    where: {
-      gymId,
-      status: PaymentStatus.COMPLETED,
-    },
-    select: {
-      amount: true,
-      receivedAt: true,
-    },
-  });
-
-  // Group by year
-  const collectionByYear: Record<string, { total: number; count: number }> = {};
-  allCompletedPayments.forEach((payment) => {
-    const year = new Date(payment.receivedAt).getFullYear().toString();
-    if (!collectionByYear[year]) {
-      collectionByYear[year] = { total: 0, count: 0 };
-    }
-    collectionByYear[year].total += Number(payment.amount);
-    collectionByYear[year].count += 1;
-  });
-
-  // Get total collection from 2023 to today (only COMPLETED payments)
-  const startOf2023 = new Date("2023-01-01T00:00:00.000Z");
-  const todayEnd = new Date();
-  todayEnd.setHours(23, 59, 59, 999);
-
-  const totalFrom2023 = await prisma.payment.aggregate({
-    where: {
-      gymId,
-      status: PaymentStatus.COMPLETED,
-      receivedAt: {
-        gte: startOf2023,
-        lte: todayEnd,
-      },
-    },
-    _sum: {
-      amount: true,
-    },
-    _count: {
-      id: true,
-    },
-  });
-
-  // --- Period metrics (real database records only) ---
-  const [periodRevenue, periodRegistrations, monthlyRegistrations, expiredMembers, pendingPayments, todayAttendance] =
-    await Promise.all([
-      prisma.payment.aggregate({
-        where: {
-          gymId,
-          status: PaymentStatus.COMPLETED,
-          receivedAt: { gte: range.from, lte: range.to },
-        },
-        _sum: { amount: true },
-        _count: { id: true },
-      }),
-      prisma.member.count({
-        where: { ...memberScope, joinDate: { gte: range.from, lte: range.to } },
-      }),
-      prisma.member.count({
-        where: { ...memberScope, joinDate: { gte: monthStart, lt: nextMonthStart } },
-      }),
-      countExpiredMembers(prisma, memberScope),
-      prisma.expectedPayment.aggregate({
-        where: { gymId, status: PaymentStatus.PENDING },
-        _sum: { amount: true },
-        _count: { id: true },
-      }),
-      prisma.attendance.count({
-        where: { gymId, checkIn: { gte: today, lt: tomorrow } },
-      }),
-    ]);
-
-  const birthdaysToday = (
-    await prisma.member.findMany({
-      where: { ...memberScope, deletedAt: null, dateOfBirth: { not: null } },
-      select: { id: true, name: true, dateOfBirth: true },
-    })
-  ).filter((member) => {
-    if (!member.dateOfBirth) return false;
-    const dob = new Date(member.dateOfBirth);
-    return (
-      dob.getDate() === today.getDate() && dob.getMonth() === today.getMonth()
-    );
-  });
-
-  return {
-    totalMembers,
-    activeMembers,
-    todayCollection: todayPayments._sum.amount || 0,
-    expiringThisWeek,
-    todayRenewals,
-    recentPayments,
-    period: {
-      revenue: Number(periodRevenue._sum.amount ?? 0),
-      revenueCount: periodRevenue._count.id,
-      newRegistrations: periodRegistrations,
-    },
-    monthlyRegistrations,
-    expiredMembers,
-    pendingPayments: {
-      amount: Number(pendingPayments._sum.amount ?? 0),
-      count: pendingPayments._count.id,
-    },
-    todayAttendance,
-    birthdaysToday,
-    paymentStats: {
-      total: paymentStats._sum.amount || 0,
-      count: paymentStats._count.id || 0,
-      average: paymentStats._avg.amount || 0,
-      statusBreakdown,
-      methodBreakdown,
-      collectionByYear,
-      totalFrom2023: {
-        total: totalFrom2023._sum.amount || 0,
-        count: totalFrom2023._count.id || 0,
-      },
-    },
-  };
+function addDays(date: Date, days: number) {
+  const next = new Date(date);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
 }
 
-export default async function DashboardPage({
-  searchParams,
+function monthStartOf(date: Date) {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+}
+
+function monthStartOffset(date: Date, offset: number) {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1));
+}
+
+function greetingFor(hour: number) {
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function daysUntil(from: Date, to: Date) {
+  return Math.round((to.getTime() - from.getTime()) / 86_400_000);
+}
+
+function ListRow({
+  href,
+  title,
+  meta,
+  trailing,
 }: {
-  searchParams: Promise<{ period?: string; from?: string; to?: string }>;
+  href: string;
+  title: string;
+  meta: string;
+  trailing: React.ReactNode;
 }) {
-  const session = await auth();
-  const cookieStore = await cookies();
-  const params = await searchParams;
+  return (
+    <li className="border-b border-border/70 last:border-0">
+      <Link
+        href={href}
+        className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-muted/50"
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-medium text-foreground">
+            {title}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">{meta}</span>
+        </span>
+        <span className="shrink-0 text-right">{trailing}</span>
+      </Link>
+    </li>
+  );
+}
+
+function EmptyNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
+export default async function DashboardPage() {
+  const context = await getDashboardContext();
+  if (!context) return null;
+  const gymId = context.gymId;
+
+  const today = todayIST();
+  const tomorrow = addDays(today, 1);
+  const sevenDaysFromNow = addDays(today, 7);
+  const monthStart = monthStartOf(today);
+
+  const gymName = context.gyms.find((gym) => gym.id === gymId)?.name ?? "";
+
+  // Greeting and the human date both read in the gym's own timezone.
   const now = new Date();
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-  const endOfToday = new Date(startOfToday);
-  endOfToday.setHours(23, 59, 59, 999);
-  const period = params.period ?? "month";
-  let from = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), 1);
-  let to = endOfToday;
-  if (period === "today") {
-    from = startOfToday;
-  } else if (period === "week") {
-    const day = startOfToday.getDay() || 7;
-    from = new Date(startOfToday);
-    from.setDate(from.getDate() - (day - 1));
-  } else if (period === "custom") {
-    if (params.from) from = new Date(`${params.from}T00:00:00`);
-    if (params.to) to = new Date(`${params.to}T23:59:59`);
-  }
-  if (Number.isNaN(from.getTime())) from = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), 1);
-  if (Number.isNaN(to.getTime())) to = endOfToday;
-  const gymId = session
-    ? await resolveGymIdForUser(
-        session.user.id,
-        cookieStore.get(GYM_COOKIE_NAME)?.value ?? null
-      )
-    : null;
+  const istHour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      hour12: false,
+    }).format(now)
+  );
+  const dateLabel = new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(now);
+  const firstName = context.userName.split(" ").filter(Boolean)[0] ?? "there";
 
   if (!gymId) {
     return (
-      <div className="rounded-lg border border-border bg-card p-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          Select a gym from the header to view dashboard metrics.
-        </p>
+      <div className="page-stack">
+        <div>
+          <p className="text-[13px] text-muted-foreground">{dateLabel}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] md:text-[28px]">
+            {greetingFor(istHour)}, {firstName}
+          </h1>
+        </div>
+        <Card>
+          <CardContent className="py-8 text-center">
+            <p className="text-sm font-medium">No gym selected</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Your account has no gym yet. Create one in Settings to start tracking members.
+            </p>
+            <Button asChild className="mt-4" size="sm">
+              <Link href="/dashboard/settings">Open settings</Link>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
-  const getDashboardStats = unstable_cache(
-    () => getDashboardStatsUncached(gymId, { from, to }),
-    ["dashboard-stats", gymId, from.toISOString(), to.toISOString()],
-    { revalidate: 60, tags: ["dashboard", `dashboard-gym-${gymId}`] }
-  );
+  const memberScope = { gymId, deletedAt: null, ...excludeTestUsers };
 
-  const stats = await getDashboardStats();
+  // Six months of cashflow: 12 narrow aggregates on indexed date columns.
+  const seriesStarts = Array.from({ length: 6 }, (_, index) =>
+    monthStartOffset(monthStart, index - 5)
+  );
+  const nextMonthStart = monthStartOffset(monthStart, 1);
+
+  const [
+    totalMembers,
+    activeMembers,
+    expiringSoon,
+    newThisMonth,
+    revenueThisMonth,
+    outstanding,
+    expensesThisMonth,
+    recentMembers,
+    recentPayments,
+    upcomingExpirations,
+    recentRenewals,
+    revenueSeries,
+    expenseSeries,
+  ] = await Promise.all([
+    prisma.member.count({ where: memberScope }),
+    countActiveMembers(prisma, memberScope),
+    prisma.membership.count({
+      where: {
+        gymId,
+        endDate: { gte: today, lte: sevenDaysFromNow },
+        Member: memberScope,
+      },
+    }),
+    prisma.member.count({
+      where: { ...memberScope, joinDate: { gte: monthStart, lt: tomorrow } },
+    }),
+    prisma.payment.aggregate({
+      where: {
+        gymId,
+        status: PaymentStatus.COMPLETED,
+        receivedAt: { gte: monthStart, lt: tomorrow },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.bill.aggregate({
+      where: { gymId, deletedAt: null, dueAmount: { gt: 0 }, status: BillStatus.ISSUED },
+      _sum: { dueAmount: true },
+      _count: { id: true },
+    }),
+    prisma.expense.aggregate({
+      where: { gymId, paymentDate: { gte: monthStart, lt: tomorrow } },
+      _sum: { amount: true },
+    }),
+    prisma.member.findMany({
+      where: memberScope,
+      orderBy: { joinDate: "desc" },
+      take: 5,
+      select: { id: true, name: true, phone: true, joinDate: true },
+    }),
+    prisma.payment.findMany({
+      where: { gymId, status: PaymentStatus.COMPLETED },
+      orderBy: { receivedAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        amount: true,
+        method: true,
+        receivedAt: true,
+        Member: { select: { id: true, name: true } },
+      },
+    }),
+    prisma.membership.findMany({
+      where: { gymId, endDate: { gte: today }, Member: memberScope },
+      orderBy: { endDate: "asc" },
+      take: 5,
+      select: {
+        id: true,
+        endDate: true,
+        Member: { select: { id: true, name: true, phone: true } },
+        Plan: { select: { name: true } },
+      },
+    }),
+    prisma.membership.findMany({
+      where: { gymId, previousMembershipId: { not: null } },
+      orderBy: { startDate: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        startDate: true,
+        amount: true,
+        Member: { select: { id: true, name: true } },
+        Plan: { select: { name: true } },
+      },
+    }),
+    Promise.all(
+      seriesStarts.map((start, index) =>
+        prisma.payment.aggregate({
+          where: {
+            gymId,
+            status: PaymentStatus.COMPLETED,
+            receivedAt: { gte: start, lt: seriesStarts[index + 1] ?? nextMonthStart },
+          },
+          _sum: { amount: true },
+        })
+      )
+    ),
+    Promise.all(
+      seriesStarts.map((start, index) =>
+        prisma.expense.aggregate({
+          where: {
+            gymId,
+            paymentDate: { gte: start, lt: seriesStarts[index + 1] ?? nextMonthStart },
+          },
+          _sum: { amount: true },
+        })
+      )
+    ),
+  ]);
+
+  // A member is either active (has a membership ending after today) or expired
+  // (no membership, or every membership already ended), so the expired count is
+  // the complement of the active count. This avoids a second correlated scan.
+  const expiredMembers = Math.max(totalMembers - activeMembers, 0);
+
+  const revenue = Number(revenueThisMonth._sum.amount ?? 0);
+  const expenses = Number(expensesThisMonth._sum.amount ?? 0);
+  const outstandingAmount = Number(outstanding._sum.dueAmount ?? 0);
+  const outstandingBills = outstanding._count.id;
+
+  const cashflow: CashflowPoint[] = seriesStarts.map((start, index) => ({
+    month: IST_MONTHS[start.getUTCMonth()],
+    revenue: Number(revenueSeries[index]._sum.amount ?? 0),
+    expenses: Number(expenseSeries[index]._sum.amount ?? 0),
+  }));
+  const hasCashflow = cashflow.some((point) => point.revenue > 0 || point.expenses > 0);
 
   return (
-    <div className="space-y-8">
-      {/* Light: defined “canvas” so metrics don’t float on blank white; dark: flat (tokens handle depth) */}
-      <div className="space-y-6 rounded-2xl border border-border bg-card p-4 shadow-md ring-1 ring-border md:p-6 dark:rounded-none dark:border-0 dark:bg-transparent dark:p-0 dark:shadow-none dark:ring-0">
-      <DashboardPageHeader
-        title={`Welcome back${session?.user?.name ? `, ${session.user.name.split(" ")[0]}` : ""}`}
-        description="Here is what is happening at your gym today"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <DashboardPeriodFilter />
-            <RefreshButton onRefresh={revalidateDashboard} />
-          </div>
-        }
-      />
+    <div className="page-stack">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-[13px] text-muted-foreground">{dateLabel}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-foreground md:text-[28px]">
+            {greetingFor(istHour)}, {firstName}
+          </h1>
+          <p className="mt-1 truncate text-[13px] text-muted-foreground">
+            {gymName ? `${gymName} · ` : ""}
+            {activeMembers} active {activeMembers === 1 ? "member" : "members"}
+            {expiringSoon > 0 ? ` · ${expiringSoon} expiring this week` : ""}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href="/dashboard/payments">
+              <IndianRupee className="size-4" aria-hidden />
+              Record payment
+            </Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/dashboard/members/new">
+              <UserPlus className="size-4" aria-hidden />
+              Add member
+            </Link>
+          </Button>
+        </div>
+      </header>
 
-      <div className="flex flex-wrap gap-2">
-        <Button asChild className="shadow-sm">
-          <Link href="/dashboard/members/new">
-            <UserPlus className="h-4 w-4" />
-            Add member
-          </Link>
-        </Button>
-        <Button variant="outline" asChild className="bg-background shadow-sm">
-          <Link href="/dashboard/payments">
-            <Wallet className="h-4 w-4" />
-            Record payment
-          </Link>
-        </Button>
-        <Button variant="outline" asChild className="bg-background shadow-sm">
-          <Link href="/dashboard/attendance">
-            <ClipboardCheck className="h-4 w-4" />
-            Mark attendance
-          </Link>
-        </Button>
-        <Button variant="outline" asChild className="bg-background shadow-sm">
-          <Link href="/dashboard/renewals">
-            <RefreshCw className="h-4 w-4" />
-            Renew membership
-          </Link>
-        </Button>
-        <Button variant="outline" asChild className="bg-background shadow-sm">
-          <Link href="/dashboard/export">
-            <Download className="h-4 w-4" />
-            Download member data
-          </Link>
-        </Button>
-      </div>
-
-      <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <section
+        aria-label="Key numbers"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
+      >
         <StatCard
-          title="Total Members"
-          value={stats.totalMembers.toString()}
+          title="Total members"
+          value={String(totalMembers)}
           icon={Users}
-          variant="default"
+          hint={`${newThisMonth} joined this month`}
         />
         <StatCard
-          title="Active Members"
-          value={stats.activeMembers.toString()}
-          icon={Users}
+          title="Active members"
+          value={String(activeMembers)}
+          icon={UserCheck}
           variant="success"
+          hint={`${expiredMembers} expired`}
         />
         <StatCard
-          title="Today's Collection"
-          value={Number(stats.todayCollection) === 0 ? "None yet today" : formatCurrency(Number(stats.todayCollection))}
-          icon={TrendingUp}
-          variant={Number(stats.todayCollection) > 0 ? "success" : "default"}
+          title="Expiring in 7 days"
+          value={String(expiringSoon)}
+          icon={CalendarClock}
+          variant={expiringSoon > 0 ? "warning" : "default"}
+          hint={expiringSoon > 0 ? "Worth a renewal call" : "Nothing due this week"}
         />
         <StatCard
-          title="Expiring Soon"
-          value={stats.expiringThisWeek.toString()}
-          icon={Calendar}
-          variant={stats.expiringThisWeek > 10 ? "warning" : "default"}
-        />
-      </div>
-
-      <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-5">
-        <StatCard
-          title="Revenue (period)"
-          value={formatCurrency(stats.period.revenue)}
-          icon={TrendingUp}
-          variant={stats.period.revenue > 0 ? "success" : "default"}
+          title="Revenue this month"
+          value={formatCurrency(revenue)}
+          icon={IndianRupee}
+          hint={`${formatCurrency(expenses)} spent this month`}
         />
         <StatCard
-          title="Pending Payments"
-          value={
-            stats.pendingPayments.count === 0
-              ? "Clear"
-              : formatCurrency(stats.pendingPayments.amount)
-          }
+          title="Outstanding"
+          value={formatCurrency(outstandingAmount)}
           icon={AlertCircle}
-          variant={stats.pendingPayments.count > 0 ? "warning" : "success"}
+          variant={outstandingBills > 0 ? "warning" : "default"}
+          hint={
+            outstandingBills > 0
+              ? `${outstandingBills} unpaid ${outstandingBills === 1 ? "bill" : "bills"}`
+              : "All bills settled"
+          }
         />
         <StatCard
-          title="Today's Attendance"
-          value={stats.todayAttendance.toString()}
-          icon={ClipboardCheck}
-          variant={stats.todayAttendance > 0 ? "success" : "default"}
+          title="Expenses this month"
+          value={formatCurrency(expenses)}
+          icon={Receipt}
+          hint={revenue - expenses >= 0 ? "Running at a surplus" : "Spending above revenue"}
         />
-        <StatCard
-          title="New Registrations"
-          value={stats.period.newRegistrations.toString()}
-          icon={UserPlus}
-          variant={stats.period.newRegistrations > 0 ? "success" : "default"}
-        />
-        <StatCard
-          title="Expired Memberships"
-          value={stats.expiredMembers.toString()}
-          icon={UserX}
-          variant={stats.expiredMembers > 0 ? "warning" : "default"}
-        />
-      </div>
+      </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Clock className="h-4 w-4" />
-              Today at a glance
-            </CardTitle>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>Revenue and expenses</CardTitle>
+              <CardDescription>Payments received against expenses, by month.</CardDescription>
+            </div>
+            <div className="flex items-center gap-3">
+              <ChartLegend />
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/dashboard/analytics">
+                  Analytics
+                  <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </Button>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <p className="flex items-center justify-between">
-              <span className="text-muted-foreground">Attendance today</span>
-              <span className="font-semibold">{stats.todayAttendance} check-ins</span>
-            </p>
-            <p className="flex items-center justify-between">
-              <span className="text-muted-foreground">Memberships expiring this week</span>
-              <span className="font-semibold">{stats.expiringThisWeek}</span>
-            </p>
-            <p className="flex items-center justify-between">
-              <span className="text-muted-foreground">New members this month</span>
-              <span className="font-semibold">{stats.monthlyRegistrations}</span>
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Cake className="h-4 w-4" />
-              Birthdays today
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            {stats.birthdaysToday.length === 0 ? (
-              <p className="text-muted-foreground">No member birthdays today.</p>
+          <CardContent>
+            {hasCashflow ? (
+              <RevenueExpenseChart data={cashflow} />
             ) : (
-              <div className="space-y-2">
-                <p className="text-muted-foreground">
-                  Wish them a happy birthday:
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {stats.birthdaysToday.map((member) => (
-                    <Badge key={member.id} variant="secondary">
-                      {member.name}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
+              <EmptyNote>
+                No payments or expenses in the last six months yet. The chart fills in as
+                the desk records money.
+              </EmptyNote>
             )}
           </CardContent>
         </Card>
-      </div>
-      </div>
 
-      <CashflowWidgets compact />
-
-      {/* Payment Statistics */}
-      <div className="space-y-6">
-        {/* Total Collection */}
-        {stats.paymentStats?.totalFrom2023 && (
-          <Card className="bg-gradient-to-br from-blue-600 to-blue-700 dark:from-blue-700 dark:to-blue-900 text-white border-0 shadow-lg hover:shadow-xl transition-shadow">
-            <CardContent className="pt-6 pb-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <p className="text-sm font-medium opacity-90">Total Collection (2023 - Today)</p>
-                  <p className="text-4xl font-bold tracking-tight">
-                    {formatCurrency(Number(stats.paymentStats.totalFrom2023.total))}
-                  </p>
-                  <p className="text-sm opacity-90">
-                    {stats.paymentStats.totalFrom2023.count.toLocaleString('en-IN')} payments
-                  </p>
-                </div>
-                <div className="h-16 w-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                  <RefreshableRupee />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Payment Stats */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card className="hover:shadow-md transition-shadow">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">Total Collection</p>
-                  <p className="text-2xl font-bold">{formatCurrency(Number(stats.paymentStats.total))}</p>
-                </div>
-                <div className="h-12 w-12 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center">
-                  <DollarSign className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card className="hover:shadow-md transition-shadow">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">Total Payments</p>
-                  <p className="text-2xl font-bold">{stats.paymentStats.count.toLocaleString('en-IN')}</p>
-                </div>
-                <div className="h-12 w-12 rounded-full bg-purple-100 dark:bg-purple-950 flex items-center justify-center">
-                  <Users className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card className="hover:shadow-md transition-shadow">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">Average Payment</p>
-                  <p className="text-2xl font-bold">{formatCurrency(Number(stats.paymentStats.average))}</p>
-                </div>
-                <div className="h-12 w-12 rounded-full bg-cyan-100 dark:bg-cyan-950 flex items-center justify-center">
-                  <TrendingUp className="h-6 w-6 text-cyan-600 dark:text-cyan-400" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card className="hover:shadow-md transition-shadow">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">Completed</p>
-                  <p className="text-2xl font-bold">{(stats.paymentStats.statusBreakdown.find((s) => s.status === "COMPLETED")?._count.id || 0).toString()}</p>
-                </div>
-                <div className="h-12 w-12 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
-                  <Calendar className="h-6 w-6 text-green-600 dark:text-green-400" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Collection by Year */}
-        {stats.paymentStats?.collectionByYear && Object.keys(stats.paymentStats.collectionByYear).length > 0 && (
-          <Card className="shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg font-semibold">Collection by Year</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {Object.entries(stats.paymentStats.collectionByYear)
-                  .sort(([yearA], [yearB]) => parseInt(yearB) - parseInt(yearA))
-                  .map(([year, data]) => (
-                    <div
-                      key={year}
-                      className="rounded-xl border-2 bg-gradient-to-br from-card to-muted/20 p-4 hover:shadow-md hover:border-primary/50 transition-all"
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-lg font-bold text-primary">{year}</span>
-                        <Badge variant="secondary" className="font-semibold">{data.count}</Badge>
-                      </div>
-                      <p className="text-2xl font-bold tracking-tight">
-                        {formatCurrency(data.total)}
-                      </p>
-                    </div>
-                  ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Status & Method Breakdown */}
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card className="shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg font-semibold">Status Breakdown</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {stats.paymentStats.statusBreakdown.map((item) => {
-                  const getStatusVariant = (status: PaymentStatus): "default" | "secondary" | "destructive" | "outline" => {
-                    const variants = {
-                      COMPLETED: "default" as const,
-                      PENDING: "secondary" as const,
-                      FAILED: "destructive" as const,
-                      REFUNDED: "outline" as const,
-                    };
-                    return variants[status] || "default";
-                  };
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>Upcoming renewals</CardTitle>
+              <CardDescription>Memberships ending soonest.</CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/dashboard/renewals">All</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {upcomingExpirations.length === 0 ? (
+              <EmptyNote>Nothing expiring.</EmptyNote>
+            ) : (
+              <ul>
+                {upcomingExpirations.map((membership) => {
+                  const days = daysUntil(today, membership.endDate);
                   return (
-                    <div key={item.status} className="flex items-center justify-between p-4 rounded-xl border-2 bg-gradient-to-r from-card to-muted/10 hover:shadow-md hover:border-primary/30 transition-all">
-                      <Badge variant={getStatusVariant(item.status)} className="text-xs font-semibold px-3 py-1">
-                        {item.status}
-                      </Badge>
-                      <div className="flex items-center gap-6">
-                        <div className="text-right">
-                          <div className="text-xs text-muted-foreground">Count</div>
-                          <div className="text-sm font-bold">{item._count.id}</div>
-                        </div>
-                        <div className="text-right min-w-[100px]">
-                          <div className="text-xs text-muted-foreground">Amount</div>
-                          <div className="text-sm font-bold">{formatCurrency(Number(item._sum.amount || 0))}</div>
-                        </div>
-                      </div>
-                    </div>
+                    <ListRow
+                      key={membership.id}
+                      href={`/dashboard/members/${membership.Member.id}`}
+                      title={membership.Member.name}
+                      meta={membership.Plan.name}
+                      trailing={
+                        <Badge variant={days <= 7 ? "warning" : "secondary"}>
+                          {days <= 0 ? "Today" : `${days}d left`}
+                        </Badge>
+                      }
+                    />
                   );
                 })}
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg font-semibold">Method Breakdown</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {stats.paymentStats.methodBreakdown.map((item) => (
-                  <div key={item.method} className="flex items-center justify-between p-4 rounded-xl border-2 bg-gradient-to-r from-card to-muted/10 hover:shadow-md hover:border-primary/30 transition-all">
-                    <Badge variant="secondary" className="text-xs font-semibold px-3 py-1">
-                      {item.method}
-                    </Badge>
-                    <div className="flex items-center gap-6">
-                      <div className="text-right">
-                        <div className="text-xs text-muted-foreground">Count</div>
-                        <div className="text-sm font-bold">{item._count.id}</div>
-                      </div>
-                      <div className="text-right min-w-[100px]">
-                        <div className="text-xs text-muted-foreground">Amount</div>
-                        <div className="text-sm font-bold">{formatCurrency(Number(item._sum.amount || 0))}</div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
-      <LeadsFollowUpPanel compact />
-      {/* Collection Dashboard */}
-      <CollectionDashboard />
-
-      {/* Today's Renewals */}
-      <Card className="shadow-sm">
-        <CardHeader className="pb-3 border-b">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-semibold">Today&apos;s Renewals</CardTitle>
-            <Badge variant="secondary" className="text-sm font-semibold">{stats.todayRenewals.length}</Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            {stats.todayRenewals.length > 0 ? (
-              <table className="min-w-full divide-y divide-border">
-                <thead className="bg-muted/30">
-                  <tr>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                      Member
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">
-                      Phone
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                      Plan
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                      Expiry
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-card">
-                  {stats.todayRenewals.map((membership) => (
-                    <tr key={membership.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="text-sm font-semibold">
-                          {membership.Member.name}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap hidden sm:table-cell">
-                        <div className="text-sm text-muted-foreground">
-                          {membership.Member.phone}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="text-sm">
-                          {membership.Plan.name}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="text-sm">
-                          {formatDate(membership.endDate)}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm">
-                        <Link
-                          href={`/dashboard/members/${membership.memberId}`}
-                          className="text-primary hover:underline font-semibold"
-                        >
-                          View
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>Recent registrations</CardTitle>
+              <CardDescription>Newest members at the desk.</CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/dashboard/members">All members</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {recentMembers.length === 0 ? (
+              <EmptyNote>No members yet. Add the first one to get started.</EmptyNote>
             ) : (
-              <div className="px-4 py-8 text-center text-muted-foreground text-sm">
-                No renewals due today
-              </div>
+              <ul>
+                {recentMembers.map((member) => (
+                  <ListRow
+                    key={member.id}
+                    href={`/dashboard/members/${member.id}`}
+                    title={member.name}
+                    meta={member.phone}
+                    trailing={
+                      <span className="text-xs text-muted-foreground">
+                        {formatDate(member.joinDate)}
+                      </span>
+                    }
+                  />
+                ))}
+              </ul>
             )}
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
 
-      {/* Recent Payments */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Payments</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            {stats.recentPayments.length > 0 ? (
-              <table className="min-w-full divide-y divide-border">
-                <thead className="bg-muted/50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Member
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Amount
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Method
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                      Date
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase hidden md:table-cell">
-                      Received By
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {stats.recentPayments.map((payment) => (
-                    <tr key={payment.id} className="hover:bg-muted/50 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="text-sm font-semibold">
-                          {payment.Member.name}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="text-sm font-bold">
-                          {formatCurrency(Number(payment.amount))}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <Badge variant="secondary">
-                          {payment.method}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-muted-foreground">
-                        {formatDate(payment.receivedAt)}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-muted-foreground hidden md:table-cell">
-                        {payment.User.name}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>Recent payments</CardTitle>
+              <CardDescription>Money taken at the desk.</CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/dashboard/payments">All payments</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {recentPayments.length === 0 ? (
+              <EmptyNote>No payments recorded yet.</EmptyNote>
             ) : (
-              <div className="px-4 py-8 text-center text-muted-foreground text-sm">
-                No payments recorded yet
-              </div>
+              <ul>
+                {recentPayments.map((payment) => (
+                  <ListRow
+                    key={payment.id}
+                    href={`/dashboard/members/${payment.Member.id}`}
+                    title={payment.Member.name}
+                    meta={`${payment.method.replace("_", " ").toLowerCase()} · ${formatDate(payment.receivedAt)}`}
+                    trailing={
+                      <span className="figure text-[13px] font-semibold">
+                        {formatCurrency(Number(payment.amount))}
+                      </span>
+                    }
+                  />
+                ))}
+              </ul>
             )}
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>Recent renewals</CardTitle>
+              <CardDescription>Memberships continued from a previous term.</CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/dashboard/renewals">Renewals</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {recentRenewals.length === 0 ? (
+              <EmptyNote>No renewals yet.</EmptyNote>
+            ) : (
+              <ul>
+                {recentRenewals.map((membership) => (
+                  <ListRow
+                    key={membership.id}
+                    href={`/dashboard/members/${membership.Member.id}`}
+                    title={membership.Member.name}
+                    meta={`${membership.Plan.name} · ${formatDate(membership.startDate)}`}
+                    trailing={
+                      <span className="figure text-[13px] font-semibold">
+                        {formatCurrency(Number(membership.amount))}
+                      </span>
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className={cn("bg-card")}>
+          <CardHeader>
+            <CardTitle>What needs attention</CardTitle>
+            <CardDescription>The three numbers that decide the week.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Link
+              href="/dashboard/renewals"
+              className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-3 transition-colors hover:bg-muted/50"
+            >
+              <span className="flex items-center gap-2.5 text-[13px] font-medium">
+                <CalendarClock className="size-4 text-warning" aria-hidden />
+                Expiring in 7 days
+              </span>
+              <span className="figure text-sm font-semibold tabular-nums">{expiringSoon}</span>
+            </Link>
+            <Link
+              href="/dashboard/payments"
+              className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-3 transition-colors hover:bg-muted/50"
+            >
+              <span className="flex items-center gap-2.5 text-[13px] font-medium">
+                <AlertCircle className="size-4 text-warning" aria-hidden />
+                Outstanding bills
+              </span>
+              <span className="figure text-sm font-semibold tabular-nums">
+                {outstandingBills}
+              </span>
+            </Link>
+            <Link
+              href="/dashboard/members?status=EXPIRED"
+              className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-3 transition-colors hover:bg-muted/50"
+            >
+              <span className="flex items-center gap-2.5 text-[13px] font-medium">
+                <UserX className="size-4 text-muted-foreground" aria-hidden />
+                Expired members
+              </span>
+              <span className="figure text-sm font-semibold tabular-nums">
+                {expiredMembers}
+              </span>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

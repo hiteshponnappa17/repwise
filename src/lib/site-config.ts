@@ -1,17 +1,17 @@
 /**
  * Central branding for the self-hostable product (white-label via env).
  *
- * "Rewise" is the default end-user app name and is white-labelable.
+ * "Repwise" is the default end-user app name and is white-labelable.
  * Self-hosters override NEXT_PUBLIC_APP_NAME at build time.
  */
-export const APP_NAME = (process.env.NEXT_PUBLIC_APP_NAME || "Rewise").trim();
+export const APP_NAME = (process.env.NEXT_PUBLIC_APP_NAME || "Repwise").trim();
 
 /** Short descriptor shown beside the app name in chrome. */
 export const APP_TAGLINE = "Gym Management";
 
 /** One-line product description for metadata/manifest. */
 export const APP_DESCRIPTION =
-  "Rewise gym management platform for members, memberships, attendance, payments and reports";
+  "Repwise gym management platform for members, memberships, attendance, payments and reports";
 
 /** Full title used in <title> and the PWA manifest. */
 export const APP_TITLE = `${APP_NAME} - ${APP_TAGLINE} System`;

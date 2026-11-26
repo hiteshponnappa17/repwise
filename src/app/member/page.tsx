@@ -19,11 +19,6 @@ export default function MemberHomePage() {
       title: translate("member.home.payDues"),
       icon: CreditCard,
     },
-    {
-      href: "/dashboard/attendance",
-      title: translate("member.home.membership"),
-      icon: IdCard,
-    },
   ];
 
   return (

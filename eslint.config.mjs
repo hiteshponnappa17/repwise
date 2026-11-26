@@ -15,6 +15,10 @@ const config = [
       "coverage/**",
       "playwright-report/**",
       "test-results/**",
+      // Generated, gitignored trees: Composer's build/assemble output and the
+      // throwaway harness used to read the Composer packages.
+      ".prisma-composer/**",
+      ".security-test/**",
     ],
   },
   {

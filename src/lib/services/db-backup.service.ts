@@ -38,7 +38,7 @@ function listFiles(): BackupFile[] {
   if (!fs.existsSync(dir)) return [];
   return fs
     .readdirSync(dir)
-    .filter((name) => /^rewise-\d{8}-\d{6}\.dump$/.test(name))
+    .filter((name) => /^repwise-\d{8}-\d{6}\.dump$/.test(name))
     .map((name) => {
       const stat = fs.statSync(path.join(dir, name));
       return {

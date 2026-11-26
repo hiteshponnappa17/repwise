@@ -29,7 +29,7 @@ export async function getProductMarketplaceReference(
     referenceNote: product.amazonReferenceNote,
     updatedAt: product.amazonReferenceUpdatedAt?.toISOString() ?? null,
     disclaimer:
-      "Reference link is entered by gym staff for ordering context. Rewise does not scrape Amazon, compare prices, or guarantee availability. Staff must verify on Amazon before placing an order on behalf of a member.",
+      "Reference link is entered by gym staff for ordering context. Repwise does not scrape Amazon, compare prices, or guarantee availability. Staff must verify on Amazon before placing an order on behalf of a member.",
   };
 }
 

@@ -126,10 +126,10 @@ export default function BillsPage() {
 
   const getStatusBadge = (status: string) => {
     const styles: Record<string, string> = {
-      ISSUED: "bg-blue-100 text-blue-800 border-blue-200",
-      PARTIALLY_PAID: "bg-amber-100 text-amber-800 border-amber-200",
-      PAID: "bg-green-100 text-green-800 border-green-200",
-      OVERDUE: "bg-red-100 text-red-800 border-red-200",
+      ISSUED: "bg-info/10 text-info border-info/25",
+      PARTIALLY_PAID: "bg-warning/10 text-warning border-warning/30",
+      PAID: "bg-success/10 text-success border-success/25",
+      OVERDUE: "bg-destructive/10 text-destructive border-destructive/25",
       CANCELLED: "bg-muted text-muted-foreground border-border",
     };
     return styles[status] || styles.ISSUED;
@@ -137,38 +137,38 @@ export default function BillsPage() {
 
   const getProgramBadge = (program: string) => {
     const styles = {
-      MAINTENANCE: "bg-blue-100 text-blue-800 border-blue-200",
-      BODYBUILDING: "bg-purple-100 text-purple-800 border-purple-200",
-      WEIGHT_LOSS: "bg-green-100 text-green-800 border-green-200",
+      MAINTENANCE: "bg-info/10 text-info border-info/25",
+      BODYBUILDING: "bg-primary/10 text-primary border-primary/25",
+      WEIGHT_LOSS: "bg-success/10 text-success border-success/25",
     };
     return styles[program as keyof typeof styles] || styles.MAINTENANCE;
   };
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       <DashboardPageHeader
-        title="Bills & Receipts"
-        description="Generate and manage member bills"
+        title="Bills & receipts"
+        description="Generate bills, download receipts and send them to members."
         actions={
           <>
-            <Button asChild className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+            <Button asChild variant="outline">
               <Link href="/dashboard/bills/whatsapp">
-                <MessageSquare className="h-4 w-4" />
+                <MessageSquare className="size-4" aria-hidden />
                 {WHATSAPP_BUSINESS_LABEL} messages
               </Link>
             </Button>
-            <Button asChild className="gap-2">
+            <Button asChild>
               <Link href="/dashboard/bills/generate">
-                <FileText className="h-4 w-4" />
-                Generate new bill
+                <FileText className="size-4" aria-hidden />
+                Generate bill
               </Link>
             </Button>
           </>
         }
       />
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3 max-w-md">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid w-full max-w-md grid-cols-3">
           <TabsTrigger value="bills">Bills</TabsTrigger>
           <TabsTrigger value="not-sent">Bills Not Sent</TabsTrigger>
           <TabsTrigger value="reminders">Renewal Reminders</TabsTrigger>
@@ -176,24 +176,25 @@ export default function BillsPage() {
 
         <TabsContent value="bills" className="space-y-6">
       {/* Filters */}
-      <div className="bg-card rounded-2xl shadow-lg p-4 border border-border">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="rounded-xl border border-border bg-card p-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
-              type="text"
-              placeholder="Search by name, phone, Member ID, or bill number..."
+              type="search"
+              placeholder="Search name, phone, member ID or bill number"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-input rounded-xl focus:ring-2 focus:ring-ring focus:border-ring transition-all duration-200 bg-background text-foreground font-medium"
+              aria-label="Search bills"
+              className="pl-9"
             />
           </div>
           <div className="relative">
-            <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Filter className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <SelectNative
               value={filterProgram}
               onChange={(e) => setFilterProgram(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-input rounded-xl focus:ring-2 focus:ring-ring focus:border-ring transition-all duration-200 bg-background text-foreground font-medium appearance-none"
+              className="pl-9"
             >
               <option value="ALL">All Programs</option>
               <option value="MAINTENANCE">Maintenance</option>
@@ -205,98 +206,87 @@ export default function BillsPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-card rounded-xl shadow-md p-5 border border-border">
-          <p className="text-xs font-semibold text-muted-foreground mb-1">Total Bills</p>
-          <p className="text-2xl font-bold text-card-foreground">{bills.length}</p>
-        </div>
-        <div className="bg-card rounded-xl shadow-md p-5 border border-border">
-          <p className="text-xs font-semibold text-muted-foreground mb-1">Maintenance</p>
-          <p className="text-2xl font-bold text-blue-600">
-            {bills.filter((b) => b.programType === "MAINTENANCE").length}
-          </p>
-        </div>
-        <div className="bg-card rounded-xl shadow-md p-5 border border-border">
-          <p className="text-xs font-semibold text-muted-foreground mb-1">Bodybuilding</p>
-          <p className="text-2xl font-bold text-purple-600">
-            {bills.filter((b) => b.programType === "BODYBUILDING").length}
-          </p>
-        </div>
-        <div className="bg-card rounded-xl shadow-md p-5 border border-border">
-          <p className="text-xs font-semibold text-muted-foreground mb-1">Weight Loss</p>
-          <p className="text-2xl font-bold text-green-600">
-            {bills.filter((b) => b.programType === "WEIGHT_LOSS").length}
-          </p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[
+          { label: "Total bills", value: bills.length },
+          { label: "Maintenance", value: bills.filter((b) => b.programType === "MAINTENANCE").length },
+          { label: "Bodybuilding", value: bills.filter((b) => b.programType === "BODYBUILDING").length },
+          { label: "Weight loss", value: bills.filter((b) => b.programType === "WEIGHT_LOSS").length },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-xl border border-border bg-card p-4">
+            <p className="text-[13px] text-muted-foreground">{stat.label}</p>
+            <p className="figure mt-1 text-[22px] font-semibold">{stat.value}</p>
+          </div>
+        ))}
       </div>
 
       {/* Bills Table */}
-      <div className="bg-card rounded-2xl shadow-lg border border-border overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         {loading ? (
-          <div className="p-12 text-center text-muted-foreground font-medium">Loading bills...</div>
+          <div className="p-12 text-center text-[13px] text-muted-foreground">Loading bills…</div>
         ) : filteredBills.length === 0 ? (
-          <div className="p-12 text-center text-muted-foreground font-medium">
+          <div className="p-12 text-center text-[13px] text-muted-foreground">
             {searchTerm || filterProgram !== "ALL" ? "No bills match your filters" : "No bills generated yet"}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-border">
-              <thead className="bg-muted">
+              <thead className="bg-muted/40">
                 <tr>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Bill Number
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Member
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Program
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Month
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Amount
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Status
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Paid
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Due
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Validity
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Generated
                   </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-foreground uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-card divide-y divide-border">
+              <tbody className="divide-y divide-border/70 bg-card">
                 {filteredBills.map((bill) => {
                   const m = billMember(bill);
                   const gen = billGeneratedBy(bill);
                   return (
-                  <tr key={bill.id} className="hover:bg-muted/50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-mono font-semibold text-foreground">
+                  <tr key={bill.id} className="transition-colors hover:bg-muted/40">
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="font-mono text-xs font-medium text-foreground">
                         {bill.billNumber}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <div className="text-sm font-semibold text-foreground">{m?.name}</div>
                       <div className="text-xs text-muted-foreground font-medium">{m?.phone}</div>
                       {m?.externalId && (
                         <div className="text-xs text-muted-foreground font-mono">{m.externalId}</div>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <span
                         className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold border ${getProgramBadge(
                           bill.programType
@@ -305,62 +295,65 @@ export default function BillsPage() {
                         {bill.programType.replace("_", " ")}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <div className="text-sm font-semibold text-foreground">{bill.month}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       {bill.hideAmount ? (
                         <span className="text-sm text-muted-foreground italic">Hidden</span>
                       ) : (
-                        <div className="text-sm font-bold text-green-600">
+                        <div className="figure text-[13px] font-semibold">
                           {formatCurrency(Number(bill.amount))}
                         </div>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold border ${getStatusBadge(bill.status)}`}>
                         {bill.status?.replace(/_/g, " ")}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-emerald-600">
+                    <td className="px-4 py-3 whitespace-nowrap text-[13px] font-medium tabular-nums text-success">
                       {formatCurrency(Number(bill.paidAmount ?? 0))}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-orange-600">
+                    <td className="px-4 py-3 whitespace-nowrap text-[13px] font-medium tabular-nums text-warning">
                       {formatCurrency(Number(bill.dueAmount ?? 0))}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <div className="text-xs text-muted-foreground">
                         {formatDate(bill.validFrom)} - {formatDate(bill.validTo)}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <div className="text-xs text-muted-foreground">{formatDate(bill.createdAt)}</div>
                       <div className="text-xs text-muted-foreground">{gen?.name}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
+                    <td className="px-4 py-3 whitespace-nowrap text-sm">
                       <div className="flex items-center gap-2">
-                        <Link
-                          href={`/dashboard/bills/${bill.id}`}
-                          className="text-blue-600 hover:text-blue-700 font-semibold transition-colors p-2 hover:bg-blue-50 rounded-lg"
-                          title="View Bill"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Link>
-                        <Button
-                          type="button"
-                          onClick={() => window.open(`/api/bills/${bill.id}/pdf`, "_blank")}
-                          className="text-purple-600 hover:text-purple-700 font-semibold transition-colors p-2 hover:bg-purple-50 rounded-lg"
-                          title="Download PDF"
-                        >
-                          <Download className="h-4 w-4" />
+                        <Button asChild variant="ghost" size="icon-sm" title="View bill">
+                          <Link href={`/dashboard/bills/${bill.id}`}>
+                            <Eye className="size-4" aria-hidden />
+                            <span className="sr-only">View bill</span>
+                          </Link>
                         </Button>
                         <Button
                           type="button"
-                          onClick={() => window.open(`/dashboard/bills/${bill.id}/print`, "_blank")}
-                          className="text-green-600 hover:text-green-700 font-semibold transition-colors p-2 hover:bg-green-50 rounded-lg"
-                          title="Print Bill"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => window.open(`/api/bills/${bill.id}/pdf`, "_blank")}
+                          title="Download PDF"
                         >
-                          <FileText className="h-4 w-4" />
+                          <Download className="size-4" aria-hidden />
+                          <span className="sr-only">Download PDF</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => window.open(`/dashboard/bills/${bill.id}/print`, "_blank")}
+                          title="Print bill"
+                        >
+                          <FileText className="size-4" aria-hidden />
+                          <span className="sr-only">Print bill</span>
                         </Button>
                       </div>
                     </td>
@@ -375,25 +368,25 @@ export default function BillsPage() {
         </TabsContent>
 
         <TabsContent value="not-sent" className="space-y-4">
-          <div className="bg-card rounded-2xl shadow-lg border border-border overflow-hidden">
-            <div className="px-6 py-4 border-b border-border bg-muted/30">
-              <h3 className="font-semibold">Payments without bill sent</h3>
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="border-b border-border px-5 py-4">
+              <h3 className="text-[15px] font-semibold tracking-tight">Payments without bill sent</h3>
               <p className="text-xs text-muted-foreground mt-0.5">All payments after Disha Karmakar (or cutoff). Enable {WHATSAPP_BUSINESS_LABEL} API in Settings → Notifications to send receipts.</p>
             </div>
             {paymentsLoading ? (
-              <div className="p-12 text-center"><Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" /></div>
+              <div className="p-12 text-center"><Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" /></div>
             ) : paymentsNotSent.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground">No payments pending bill send</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-border">
-                  <thead className="bg-muted">
+                  <thead className="bg-muted/40">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-bold uppercase">Date</th>
-                      <th className="px-4 py-3 text-left text-xs font-bold uppercase">Member</th>
-                      <th className="px-4 py-3 text-left text-xs font-bold uppercase">Amount</th>
-                      <th className="px-4 py-3 text-left text-xs font-bold uppercase">Type</th>
-                      <th className="px-4 py-3 text-left text-xs font-bold uppercase">Action</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Member</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Amount</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">

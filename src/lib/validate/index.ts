@@ -1,5 +1,5 @@
 /**
- * Rewise Validation System
+ * Repwise Validation System
  * Similar to FDK validate for Freshworks apps
  * Validates all endpoints, types, schemas, and configurations
  */
@@ -34,7 +34,7 @@ export class AppValidator {
   private results: ValidationResult[] = [];
 
   async validate(): Promise<ValidationReport> {
-    logger.info("\n🔍 Rewise Validation Starting...\n");
+    logger.info("\n🔍 Repwise Validation Starting...\n");
 
     // Run all validations
     await this.validateTypeScript();

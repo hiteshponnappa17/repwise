@@ -2,8 +2,8 @@
 
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
-**Generated:** 2026-07-13  
-**Routes:** 169 · **Migrated:** 140 · **Partial:** 29 · **Direct Prisma:** 0
+**Generated:** 2026-11-24  
+**Routes:** 159 · **Migrated:** 129 · **Partial:** 29 · **Direct Prisma:** 1
 
 Regenerate: `npm run audit:api-routes`
 
@@ -13,13 +13,10 @@ Regenerate: `npm run audit:api-routes`
 | `/api/accounts` | platform | no | yes | migrated |
 | `/api/admin/attendance/reassign-date` | platform | no | yes | migrated |
 | `/api/admin/backdate-late-payments` | platform | no | yes | migrated |
+| `/api/admin/backups` | platform | no | no | direct-prisma |
 | `/api/admin/fix-stale-overdue` | platform | no | yes | migrated |
 | `/api/admin/tasks` | platform | yes | yes | partial |
 | `/api/admin/wa-log` | platform | no | yes | migrated |
-| `/api/agent/v1/health` | platform | no | yes | migrated |
-| `/api/agent/v1/tools/[name]` | platform | no | yes | migrated |
-| `/api/agent/v1/tools/overdue` | platform | no | yes | migrated |
-| `/api/agents/profiles` | platform | no | yes | migrated |
 | `/api/ai/whatsapp/draft-engagement` | platform | yes | yes | partial |
 | `/api/ai/whatsapp/draft-reminder` | platform | yes | yes | partial |
 | `/api/analytics/attendance-heatmap` | analytics | no | yes | migrated |
@@ -28,8 +25,6 @@ Regenerate: `npm run audit:api-routes`
 | `/api/analytics/payment-timing` | analytics | no | yes | migrated |
 | `/api/analytics/summary` | analytics | no | yes | migrated |
 | `/api/approvals` | platform | no | yes | migrated |
-| `/api/assistant` | platform | no | yes | migrated |
-| `/api/assistant/config` | platform | no | yes | migrated |
 | `/api/attendance` | attendance | no | yes | migrated |
 | `/api/attendance/bootstrap` | attendance | yes | yes | partial |
 | `/api/attendance/bootstrap/secondary` | attendance | yes | yes | partial |
@@ -77,6 +72,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/expenses` | finance | no | yes | migrated |
 | `/api/expenses/[id]` | finance | yes | yes | partial |
 | `/api/expenses/[id]/mark-paid` | finance | yes | yes | partial |
+| `/api/export/members` | platform | no | yes | migrated |
 | `/api/free-trial-visits` | platform | no | yes | migrated |
 | `/api/free-trial-visits/[id]` | platform | no | yes | migrated |
 | `/api/goals` | platform | no | yes | migrated |
@@ -96,7 +92,6 @@ Regenerate: `npm run audit:api-routes`
 | `/api/leads/inbound` | platform | yes | yes | partial |
 | `/api/marketplace` | platform | no | yes | migrated |
 | `/api/marketplace/[slug]` | platform | no | yes | migrated |
-| `/api/mcp` | platform | no | yes | migrated |
 | `/api/member/otp/send` | platform | no | yes | migrated |
 | `/api/member/otp/verify` | platform | no | yes | migrated |
 | `/api/member/supplements` | platform | yes | yes | partial |
@@ -149,11 +144,6 @@ Regenerate: `npm run audit:api-routes`
 | `/api/salaries/[id]` | finance | yes | yes | partial |
 | `/api/services` | platform | no | yes | migrated |
 | `/api/settings` | admin | no | yes | migrated |
-| `/api/settings/agent-clients` | admin | no | yes | migrated |
-| `/api/settings/agent-clients/[clientId]` | admin | no | yes | migrated |
-| `/api/settings/agent-clients/[clientId]/token` | admin | no | yes | migrated |
-| `/api/settings/agent-clients/connect` | admin | no | yes | migrated |
-| `/api/settings/agent-clients/test` | admin | no | yes | migrated |
 | `/api/settings/notifications` | admin | yes | yes | partial |
 | `/api/settings/session` | admin | yes | yes | partial |
 | `/api/settings/whatsapp-lifecycle-templates` | admin | no | yes | migrated |

@@ -26,7 +26,7 @@ function eventToLogRow(
       status: "ACTIVE",
       Membership: [],
     },
-    SentBy: { name: "Rewise" },
+    SentBy: { name: "Repwise" },
   };
 }
 

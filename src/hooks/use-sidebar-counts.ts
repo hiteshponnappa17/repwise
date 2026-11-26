@@ -11,9 +11,14 @@ const fetcher = async (url: string) => {
   return res.json();
 };
 
+/**
+ * Badge counts are ambient, not transactional: they are refreshed by the mutation events
+ * below. Polling three endpoints every 30s (and on every window focus) kept the desk's
+ * network and the server busy without making the rail noticeably fresher.
+ */
 const swrOpts = {
-  refreshInterval: 30000,
-  revalidateOnFocus: true,
+  refreshInterval: 120000,
+  revalidateOnFocus: false,
   revalidateOnReconnect: true,
 } as const;
 

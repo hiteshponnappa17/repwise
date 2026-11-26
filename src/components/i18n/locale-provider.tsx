@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { parseLocale, t, type Locale, SUPPORTED_LOCALES } from "@/lib/i18n";
 
-const STORAGE_KEY = "rewise-locale";
+const STORAGE_KEY = "repwise-locale";
 
 type LocaleContextValue = {
   locale: Locale;

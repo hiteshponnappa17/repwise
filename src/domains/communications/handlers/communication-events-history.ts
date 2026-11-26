@@ -62,7 +62,7 @@ export async function communicationEventsHistoryHandler(
           status: "ACTIVE",
           Membership: [] as { endDate: Date }[],
         },
-        SentBy: { name: "Rewise" },
+        SentBy: { name: "Repwise" },
       }));
 
     return NextResponse.json({ logs });

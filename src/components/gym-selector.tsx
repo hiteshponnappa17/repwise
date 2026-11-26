@@ -18,24 +18,12 @@ export function GymSelector({
   const [gyms, setGyms] = React.useState(initialGyms);
   const [value, setValue] = React.useState(initialGymId ?? "");
 
+  // The dashboard layout already resolves this list on the server and passes it down on
+  // every render, including after router.refresh(). Fetching /api/gyms again on mount was a
+  // duplicate round trip per page load that returned the same rows.
   React.useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/gyms");
-        if (!res.ok) return;
-        const data = (await res.json()) as { gyms?: GymOption[] };
-        if (!cancelled && Array.isArray(data.gyms)) {
-          setGyms(data.gyms);
-        }
-      } catch {
-        /* ignore */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    setGyms(initialGyms);
+  }, [initialGyms]);
 
   React.useEffect(() => {
     setValue(initialGymId ?? "");

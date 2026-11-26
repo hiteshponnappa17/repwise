@@ -1,5 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+
+const variantStyles = {
+  default: "bg-primary/10 text-primary",
+  success: "bg-success/10 text-success",
+  warning: "bg-warning/10 text-warning",
+  danger: "bg-destructive/10 text-destructive",
+} as const;
 
 export function StatCard({
   title,
@@ -7,50 +15,54 @@ export function StatCard({
   icon: Icon,
   trend,
   trendLabel,
+  hint,
   variant = "default",
+  className,
 }: {
   title: string;
   value: string;
   icon: LucideIcon;
   trend?: number;
   trendLabel?: string;
+  hint?: string;
   variant?: "default" | "success" | "warning" | "danger";
+  className?: string;
 }) {
-  const variantStyles = {
-    default: "border-border bg-card",
-    success:
-      "border-green-600/25 bg-green-500/[0.07] dark:border-emerald-500/40 dark:bg-emerald-500/10",
-    warning:
-      "border-amber-600/30 bg-amber-500/[0.08] dark:border-amber-500/35 dark:bg-amber-500/10",
-    danger:
-      "border-red-600/25 bg-red-500/[0.07] dark:border-red-500/40 dark:bg-red-500/10",
-  };
-
   return (
-    <Card
-      className={`min-w-0 shadow-sm ring-1 ring-border dark:ring-border ${variantStyles[variant]}`}
-    >
-      <CardContent className="pt-6">
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <p className="break-words text-2xl font-bold leading-tight tracking-tight">
-              {value}
-            </p>
-            {trend !== undefined && trendLabel && (
-              <p
-                className={`text-xs flex items-center gap-1 ${trend >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
-              >
-                <span>{trend >= 0 ? "↑" : "↓"}</span>
-                <span>{Math.abs(trend)}</span>
-                <span className="text-muted-foreground">{trendLabel}</span>
-              </p>
+    <Card className={cn("min-w-0 shadow-xs", className)}>
+      <CardContent className="flex min-w-0 flex-col gap-2">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[13px] font-medium leading-tight text-muted-foreground">
+            {title}
+          </p>
+          <span
+            className={cn(
+              "flex size-8 shrink-0 items-center justify-center rounded-lg",
+              variantStyles[variant]
             )}
-          </div>
-          <div className="shrink-0 rounded-lg bg-primary/12 p-3 dark:bg-primary/20">
-            <Icon className="h-5 w-5 text-primary" />
-          </div>
+            aria-hidden
+          >
+            <Icon className="size-4" />
+          </span>
         </div>
+        <p className="figure break-words text-[26px] font-semibold text-foreground">
+          {value}
+        </p>
+        {hint ? (
+          <p className="text-xs leading-snug text-muted-foreground">{hint}</p>
+        ) : null}
+        {trend !== undefined && trendLabel ? (
+          <p
+            className={cn(
+              "flex items-center gap-1 text-xs",
+              trend >= 0 ? "text-success" : "text-destructive"
+            )}
+          >
+            <span aria-hidden>{trend >= 0 ? "↑" : "↓"}</span>
+            <span className="tabular-nums">{Math.abs(trend)}</span>
+            <span className="text-muted-foreground">{trendLabel}</span>
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );

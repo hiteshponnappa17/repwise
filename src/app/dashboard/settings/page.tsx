@@ -1,8 +1,7 @@
 "use client";
 
 import { Settings as SettingsIcon, Users, Bell, CreditCard, Shield, Loader2, Save, Plus, Edit, Trash2, Building2, Eye } from "lucide-react";
-import { ErrorLogsPanel } from "@/components/settings/ErrorLogsPanel";
-import { BackupPanel } from "@/components/settings/BackupPanel";
+import dynamic from "next/dynamic";
 import { useAssumeEmployeeView, setAssumeEmployeeView } from "@/hooks/use-assume-employee-view";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
@@ -17,10 +16,42 @@ import { CheckboxInput } from "@/components/ui/checkbox-input";
 import { Label } from "@/components/ui/label";
 import { createLogger } from "@/lib/logger";
 import { LanguageSwitcher } from "@/components/i18n/locale-provider";
-import { ServicesCatalogCard } from "@/components/settings/ServicesCatalogCard";
 
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { useActionQueue } from "@/hooks/use-action-queue";
+
+/**
+ * Backup, error-log and services panels are behind their own tabs, but were bundled into the
+ * settings route and downloaded on every visit. Loading them on tab open keeps the initial
+ * settings payload small; the tab content only mounts when selected.
+ */
+function SettingsPanelFallback() {
+  return (
+    <div className="space-y-3 rounded-xl border border-border bg-card p-5">
+      <div className="h-4 w-40 animate-pulse rounded bg-muted" />
+      <div className="h-3 w-64 animate-pulse rounded bg-muted" />
+      <div className="h-24 animate-pulse rounded-lg bg-muted/60" />
+    </div>
+  );
+}
+
+const BackupPanel = dynamic(
+  () => import("@/components/settings/BackupPanel").then((mod) => mod.BackupPanel),
+  { ssr: false, loading: () => <SettingsPanelFallback /> },
+);
+
+const ErrorLogsPanel = dynamic(
+  () => import("@/components/settings/ErrorLogsPanel").then((mod) => mod.ErrorLogsPanel),
+  { ssr: false, loading: () => <SettingsPanelFallback /> },
+);
+
+const ServicesCatalogCard = dynamic(
+  () =>
+    import("@/components/settings/ServicesCatalogCard").then(
+      (mod) => mod.ServicesCatalogCard,
+    ),
+  { ssr: false, loading: () => <SettingsPanelFallback /> },
+);
 
 const logger = createLogger("dashboard-settings");
 
@@ -307,10 +338,10 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       <DashboardPageHeader
         title="Settings"
-        description="Configure your gym and application settings"
+        description="Gym profile, plans, team access, backups and logs."
       />
 
       <Tabs
@@ -318,16 +349,16 @@ export default function SettingsPage() {
         onValueChange={(tab) => router.replace(`/dashboard/settings?tab=${tab}`, { scroll: false })}
         className="space-y-4"
       >
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-7">
-          <TabsTrigger value="users">Users & RBAC</TabsTrigger>
-          <TabsTrigger value="gym">Gym</TabsTrigger>
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4 lg:grid-cols-8">
+          <TabsTrigger value="users">Team & access</TabsTrigger>
+          <TabsTrigger value="gym">Gym profile</TabsTrigger>
           <TabsTrigger value="session">Session</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
-          <TabsTrigger value="plans">Plans</TabsTrigger>
+          <TabsTrigger value="plans">Plans & fees</TabsTrigger>
           <TabsTrigger value="backups">Backups</TabsTrigger>
-          <TabsTrigger value="logs">Action Logs</TabsTrigger>
+          <TabsTrigger value="logs">Action logs</TabsTrigger>
           {session?.user?.role === "ADMIN" ? (
-            <TabsTrigger value="errors">Errors</TabsTrigger>
+            <TabsTrigger value="errors">Error logs</TabsTrigger>
           ) : null}
         </TabsList>
 
@@ -341,10 +372,10 @@ export default function SettingsPage() {
               <CardDescription>Manage employees, roles (Admin/Employee), and permissions</CardDescription>
             </CardHeader>
             <CardContent>
-              <Link href="/dashboard/employees">
+              <Link href="/dashboard/settings?tab=users">
                 <Button>
                   <Users className="h-4 w-4 mr-2" />
-                  Manage Employees
+                  Manage team
                 </Button>
               </Link>
               <p className="mt-4 text-sm text-muted-foreground">

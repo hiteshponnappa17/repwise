@@ -1,625 +1,323 @@
-"use client";
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { formatDate, formatCurrency, getDaysUntil } from "@/lib/utils";
 import Link from "next/link";
-import {
-  Calendar,
-  RefreshCw,
-  Receipt,
-  UserPlus,
-  Dumbbell,
-  Loader2,
-  CheckCircle,
-  X,
-  AlertCircle,
-  Send,
-  Zap,
-  ChevronDown,
-  ChevronRight,
-} from "lucide-react";
+import { CalendarClock, Phone } from "lucide-react";
+
+import { prisma } from "@/lib/prisma";
+import { getDashboardContext } from "@/lib/dashboard-context";
+import { todayIST } from "@/lib/date-only";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { excludeTestUsers } from "@/lib/test-users";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import { StatCard } from "@/components/dashboard/stat-card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckboxInput } from "@/components/ui/checkbox-input";
-import { useActionQueue } from "@/hooks/use-action-queue";
-import {
-  DashboardQuickEntryButton,
-  DashboardQuickEntryPanel,
-} from "@/components/dashboard/dashboard-quick-entry";
-import useSWR, { mutate as globalMutate } from "swr";
-import { createLogger } from "@/lib/logger";
-import { triggerPaymentUpdate } from "@/lib/sidebar-events";
-import { RenewalsChasePanel } from "@/components/renewals/RenewalsChasePanel";
-import { MessagingKanbanPanel } from "@/components/messaging/MessagingKanbanPanel";
-import { LeadsFollowUpPanel } from "@/components/leads/LeadsFollowUpPanel";
+import { cn } from "@/lib/utils";
 
-const logger = createLogger("dashboard-renewals");
+export const dynamic = "force-dynamic";
 
-const fetcher = async (url: string) => {
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error("Failed to fetch data");
-  }
-  return res.json();
-};
+const BUCKETS = [
+  { id: "7", label: "Within 7 days", caption: "Call these first" },
+  { id: "15", label: "Within 15 days", caption: "Next in line" },
+  { id: "30", label: "Within 30 days", caption: "This month" },
+  { id: "expired", label: "Expired", caption: "Already lapsed" },
+  { id: "renewed", label: "Renewed", caption: "Last 30 days" },
+] as const;
 
-interface Membership {
+type BucketId = (typeof BUCKETS)[number]["id"];
+
+type RenewalRow = {
   id: string;
   memberId: string;
-  startDate: string;
-  endDate: string;
-  amount: number;
-  Member: {
-    id: string;
-    name: string;
-    phone: string;
-  };
-  Plan: {
-    name: string;
-  };
+  startDate: Date;
+  endDate: Date;
+  amount: unknown;
+  Member: { id: string; name: string; phone: string };
+  Plan: { name: string };
+  PreviousMembership?: { endDate: Date; Plan: { name: string } } | null;
+};
+
+function addDays(date: Date, days: number) {
+  const next = new Date(date);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
 }
 
-interface RenewalsData {
-  today: Membership[];
-  thisWeek: Membership[];
-  thisMonth: Membership[];
-  pending10Days: Membership[];
-  pending20Days: Membership[];
-  totalDueThisMonth?: number;
+function daysBetween(from: Date, to: Date) {
+  return Math.round((to.getTime() - from.getTime()) / 86_400_000);
 }
 
-export default function RenewalsPage() {
-  const router = useRouter();
-  const { data: renewals, isLoading, mutate } = useSWR<RenewalsData>("/api/renewals", fetcher);
-  const [showQuickEntry, setShowQuickEntry] = useState(false);
-  const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+export default async function RenewalsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ bucket?: string }>;
+}) {
+  const context = await getDashboardContext();
+  if (!context) return null;
 
-  const handleRefresh = async () => {
-    await mutate();
-  };
+  const params = await searchParams;
+  const bucket: BucketId = BUCKETS.some((candidate) => candidate.id === params.bucket)
+    ? (params.bucket as BucketId)
+    : "7";
 
-  const toggleCard = (cardId: string) => {
-    const newExpanded = new Set(expandedCards);
-    if (newExpanded.has(cardId)) {
-      newExpanded.delete(cardId);
-    } else {
-      newExpanded.add(cardId);
-    }
-    setExpandedCards(newExpanded);
-  };
-
-  if (isLoading || !renewals) {
+  const gymId = context.gymId;
+  if (!gymId) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground tracking-tight">Renewals</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Track upcoming and overdue membership renewals
-            </p>
-          </div>
-        </div>
-        <div className="text-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-muted-foreground">Loading renewals...</p>
-        </div>
+        <DashboardPageHeader title="Renewals" description="No gym selected." />
       </div>
     );
   }
 
-  const columns = [
-    {
-      id: "today",
-      title: "Due Today & Past",
-      count: renewals.today.length,
-      memberships: renewals.today,
-      color: "red",
-      icon: AlertCircle,
+  const today = todayIST();
+  const in30 = addDays(today, 30);
+  const thirtyDaysAgo = addDays(today, -30);
+  const memberScope = { deletedAt: null, ...excludeTestUsers };
+
+  const [upcoming, renewed] = await Promise.all([
+    prisma.membership.findMany({
+      where: { gymId, endDate: { gte: today, lte: in30 }, Member: memberScope },
+      orderBy: { endDate: "asc" },
+      take: 600,
+      select: {
+        id: true,
+        memberId: true,
+        startDate: true,
+        endDate: true,
+        amount: true,
+        Member: { select: { id: true, name: true, phone: true } },
+        Plan: { select: { name: true } },
+      },
+    }),
+    prisma.membership.findMany({
+      where: {
+        gymId,
+        previousMembershipId: { not: null },
+        startDate: { gte: thirtyDaysAgo },
+        Member: memberScope,
+      },
+      orderBy: { startDate: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        memberId: true,
+        startDate: true,
+        endDate: true,
+        amount: true,
+        Member: { select: { id: true, name: true, phone: true } },
+        Plan: { select: { name: true } },
+        PreviousMembership: { select: { endDate: true, Plan: { select: { name: true } } } },
+      },
+    }),
+  ]);
+
+  // One row per member: their latest membership ending inside the window.
+  const latestByMember = new Map<string, (typeof upcoming)[number]>();
+  for (const membership of upcoming) {
+    const existing = latestByMember.get(membership.memberId);
+    if (!existing || membership.endDate > existing.endDate) {
+      latestByMember.set(membership.memberId, membership);
+    }
+  }
+  const renewals = Array.from(latestByMember.values()).sort(
+    (a, b) => a.endDate.getTime() - b.endDate.getTime(),
+  );
+
+  const expired = await prisma.membership.findMany({
+    where: {
+      gymId,
+      endDate: { lt: today },
+      Member: {
+        ...memberScope,
+        Membership: { none: { endDate: { gt: today } } },
+      },
     },
-    {
-      id: "thisWeek",
-      title: "This Week",
-      count: renewals.thisWeek.length,
-      memberships: renewals.thisWeek,
-      color: "yellow",
-      icon: Calendar,
+    orderBy: { endDate: "desc" },
+    take: 100,
+    select: {
+      id: true,
+      memberId: true,
+      startDate: true,
+      endDate: true,
+      amount: true,
+      Member: { select: { id: true, name: true, phone: true } },
+      Plan: { select: { name: true } },
     },
-    {
-      id: "thisMonth",
-      title: "This Month",
-      count: renewals.thisMonth.length,
-      memberships: renewals.thisMonth,
-      color: "blue",
-      icon: Calendar,
-    },
-  ];
+  });
+
+  const inSeven = renewals.filter((row) => daysBetween(today, row.endDate) <= 7);
+  const inFifteen = renewals.filter((row) => {
+    const days = daysBetween(today, row.endDate);
+    return days > 7 && days <= 15;
+  });
+  const inThirty = renewals.filter((row) => daysBetween(today, row.endDate) > 15);
+
+  const rows: RenewalRow[] =
+    bucket === "expired"
+      ? expired
+      : bucket === "renewed"
+        ? renewed
+        : bucket === "7"
+          ? inSeven
+          : bucket === "15"
+            ? inFifteen
+            : inThirty;
+
+  const memberIds = Array.from(new Set(rows.map((row) => row.memberId)));
+  const payments =
+    memberIds.length === 0
+      ? []
+      : await prisma.payment.findMany({
+          where: { gymId, memberId: { in: memberIds } },
+          select: { memberId: true, amount: true, receivedAt: true },
+        });
+
+  function paidFor(row: RenewalRow) {
+    return payments
+      .filter(
+        (payment) =>
+          payment.memberId === row.memberId &&
+          payment.receivedAt >= row.startDate &&
+          payment.receivedAt <= row.endDate,
+      )
+      .reduce((sum, payment) => sum + Number(payment.amount), 0);
+  }
+
+  const totalDue = renewals.reduce((sum, row) => sum + Number(row.amount), 0);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">Renewals</h1>
-          <p className="text-sm text-muted-foreground mt-2">
-            Track upcoming and overdue membership renewals
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <DashboardQuickEntryButton
-            open={showQuickEntry}
-            onOpenChange={setShowQuickEntry}
-            className="font-semibold shadow-sm"
-          />
-          <Button
-            onClick={handleRefresh}
-            disabled={isLoading}
-            variant="secondary"
-            className="font-semibold shadow-sm"
-          >
-            <RefreshCw className={`h-5 w-5 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
-      </div>
-
-      <DashboardQuickEntryPanel
-        open={showQuickEntry}
-        onUnauthorized={() => router.replace("/login?callbackUrl=/dashboard/renewals")}
-        onSuccess={async () => {
-          await mutate();
-          globalMutate((key) => typeof key === "string" && key.startsWith("/api/members"));
-          globalMutate((key) => typeof key === "string" && key.startsWith("/api/payments"));
-          globalMutate((key) => typeof key === "string" && key.startsWith("/api/overdue"));
-          globalMutate("/api/goals");
-          globalMutate("/api/opportunities/chase-plan");
-          triggerPaymentUpdate();
-        }}
+    <div className="page-stack">
+      <DashboardPageHeader
+        title="Renewals"
+        description="Every membership that needs a conversation, in one place."
+        meta={
+          <span className="text-[13px] text-muted-foreground">
+            <span className="font-medium text-foreground tabular-nums">
+              {formatCurrency(totalDue)}
+            </span>{" "}
+            of memberships ending in the next 30 days
+          </span>
+        }
       />
 
-      <RenewalsChasePanel />
-      <LeadsFollowUpPanel compact />
-      <MessagingKanbanPanel />
+      <section aria-label="Renewal buckets" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Expiring in 7 days" value={String(inSeven.length)} icon={CalendarClock} variant={inSeven.length > 0 ? "warning" : "default"} />
+        <StatCard title="Expiring in 15 days" value={String(inFifteen.length)} icon={CalendarClock} />
+        <StatCard title="Expiring in 30 days" value={String(inThirty.length)} icon={CalendarClock} />
+        <StatCard title="Expired" value={String(expired.length)} icon={CalendarClock} variant={expired.length > 0 ? "danger" : "default"} />
+      </section>
 
-      {/* Kanban Board */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {columns.map((column) => (
-          <KanbanColumn
-            key={column.id}
-            column={column}
-            expandedCards={expandedCards}
-            onToggleCard={toggleCard}
-            selected={selected}
-            onToggleSelect={(id) => {
-              const newSelected = new Set(selected);
-              if (newSelected.has(id)) {
-                newSelected.delete(id);
-              } else {
-                newSelected.add(id);
-              }
-              setSelected(newSelected);
-            }}
-            onRefresh={mutate}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function KanbanColumn({
-  column,
-  expandedCards,
-  onToggleCard,
-  selected,
-  onToggleSelect,
-  onRefresh,
-}: {
-  column: {
-    id: string;
-    title: string;
-    count: number;
-    memberships: Membership[];
-    color: string;
-    icon: any;
-  };
-  expandedCards: Set<string>;
-  onToggleCard: (id: string) => void;
-  selected: Set<string>;
-  onToggleSelect: (id: string) => void;
-  onRefresh: () => void;
-}) {
-  const colorClasses = {
-    red: "border-red-200 dark:border-red-800 bg-gradient-to-br from-red-50 to-red-100 dark:from-red-950/30 dark:to-red-900/20",
-    yellow: "border-amber-200 dark:border-amber-800 bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-950/30 dark:to-amber-900/20",
-    blue: "border-blue-200 dark:border-blue-800 bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/30 dark:to-blue-900/20",
-    gray: "border-border bg-gradient-to-br from-muted to-muted/80",
-  };
-
-  const textColorClasses = {
-    red: "text-red-700 dark:text-red-300",
-    yellow: "text-amber-700 dark:text-amber-300",
-    blue: "text-blue-700 dark:text-blue-300",
-    gray: "text-muted-foreground",
-  };
-
-  const Icon = column.icon;
-
-  return (
-    <div className="flex flex-col h-full">
-      {/* Column Header */}
-      <div className={`rounded-t-xl border-2 border-b-0 p-4 ${colorClasses[column.color as keyof typeof colorClasses]}`}>
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-white/50 dark:bg-black/20">
-              <Icon className={`h-5 w-5 ${textColorClasses[column.color as keyof typeof textColorClasses]}`} />
-            </div>
-            <h3 className={`text-sm font-bold uppercase tracking-wide ${textColorClasses[column.color as keyof typeof textColorClasses]}`}>
-              {column.title}
-            </h3>
-          </div>
-          <Badge variant="secondary" className="text-lg font-bold px-3 py-1">
-            {column.count}
-          </Badge>
-        </div>
-      </div>
-
-      {/* Column Content */}
-      <div className="flex-1 border-2 border-t-0 rounded-b-xl border-border bg-background/50 overflow-y-auto max-h-[600px]">
-        {column.count === 0 ? (
-          <div className="p-8 text-center">
-            <CheckCircle className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground">No renewals</p>
-          </div>
-        ) : (
-          <div className="p-3 space-y-2">
-            {column.memberships.map((membership) => (
-              <CollapsibleKanbanCard
-                key={membership.id}
-                membership={membership}
-                expanded={expandedCards.has(membership.id)}
-                onToggle={() => onToggleCard(membership.id)}
-                selected={selected.has(membership.id)}
-                onToggleSelect={() => onToggleSelect(membership.id)}
-                onRefresh={onRefresh}
-                isOverdue={column.id === "today"}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CollapsibleKanbanCard({
-  membership,
-  expanded,
-  onToggle,
-  selected,
-  onToggleSelect,
-  onRefresh,
-  isOverdue,
-}: {
-  membership: Membership;
-  expanded: boolean;
-  onToggle: () => void;
-  selected: boolean;
-  onToggleSelect: () => void;
-  onRefresh: () => void;
-  isOverdue: boolean;
-}) {
-  const [sendingReminder, setSendingReminder] = useState(false);
-  const [loadingDraft, setLoadingDraft] = useState(false);
-  const [draftMessage, setDraftMessage] = useState<string | null>(null);
-  const [reminderResult, setReminderResult] = useState<{ success?: boolean; message?: string; error?: string } | null>(null);
-  const { enqueueAction, isQueued } = useActionQueue();
-
-  const daysUntil = getDaysUntil(membership.endDate);
-  const daysText = isOverdue
-    ? `${Math.abs(daysUntil)}d overdue`
-    : daysUntil === 0
-    ? "Today"
-    : `${daysUntil}d`;
-
-  const loadDraft = async () => {
-    setLoadingDraft(true);
-    try {
-      const res = await fetch("/api/ai/whatsapp/draft-reminder", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId: membership.memberId }),
-      });
-      const data = await res.json();
-      setDraftMessage(data.draft ?? null);
-    } catch {
-      setDraftMessage(null);
-    } finally {
-      setLoadingDraft(false);
-    }
-  };
-
-  const sendReminder = async () => {
-    let preview = draftMessage;
-    if (!preview) {
-      setLoadingDraft(true);
-      try {
-        const res = await fetch("/api/ai/whatsapp/draft-reminder", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ memberId: membership.memberId }),
-        });
-        const data = await res.json();
-        preview = data.draft ?? null;
-        setDraftMessage(preview);
-      } finally {
-        setLoadingDraft(false);
-      }
-    }
-    const confirmText =
-      preview ??
-      `Send renewal reminder to ${membership.Member.name}?`;
-    if (!window.confirm(`Send this WhatsApp reminder?\n\n${confirmText}`)) {
-      return;
-    }
-
-    enqueueAction(`send-renewal-reminder:${membership.id}`, async () => {
-      setSendingReminder(true);
-      setReminderResult(null);
-      try {
-        const res = await fetch("/api/renewals/send-reminder", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            memberId: membership.memberId,
-            membershipId: membership.id,
-            confirmed: true,
-          }),
-        });
-        const result = await res.json();
-        setReminderResult(result);
-        if (result.success) {
-          globalMutate("/api/goals");
-          globalMutate("/api/opportunities/chase-plan");
-          setTimeout(() => setReminderResult(null), 3000);
-        }
-      } catch (e) {
-        setReminderResult({ success: false, error: e instanceof Error ? e.message : String(e) });
-      } finally {
-        setSendingReminder(false);
-      }
-    });
-  };
-
-  const ChevronIcon = expanded ? ChevronDown : ChevronRight;
-
-  return (
-    <div className={`border rounded-lg overflow-hidden transition-all ${selected ? 'ring-2 ring-primary' : 'border-border'}`}>
-      {/* Header - Always visible */}
-      <div className="flex items-center gap-2 p-3 bg-card hover:bg-muted/50 transition-colors">
-        <div onClick={(e) => e.stopPropagation()}>
-          <CheckboxInput
-            checked={selected}
-            onChange={onToggleSelect}
-          />
-        </div>
-        
-        <button
-          onClick={onToggle}
-          className="flex-1 flex items-center justify-between min-w-0"
-        >
-          <div className="flex-1 min-w-0 text-left">
-            <p className="font-bold text-foreground truncate">{membership.Member.name}</p>
-            <p className="text-xs text-muted-foreground">
-              {isOverdue ? 'Expired' : 'Expires'}: {formatDate(membership.endDate)}
-            </p>
-          </div>
-          
-          <div className="flex items-center gap-2 ml-2">
-            <Badge
-              variant={isOverdue ? "destructive" : daysUntil === 0 ? "default" : "secondary"}
-              className="font-bold"
+      <div className="flex flex-wrap gap-2">
+        {BUCKETS.map((entry) => {
+          const count =
+            entry.id === "7"
+              ? inSeven.length
+              : entry.id === "15"
+                ? inFifteen.length
+                : entry.id === "30"
+                  ? inThirty.length
+                  : entry.id === "expired"
+                    ? expired.length
+                    : renewed.length;
+          return (
+            <Link
+              key={entry.id}
+              href={`/dashboard/renewals?bucket=${entry.id}`}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+                bucket === entry.id &&
+                  "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
+              )}
             >
-              {daysText}
-            </Badge>
-            <ChevronIcon className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-          </div>
-        </button>
+              {entry.label}
+              <span className="tabular-nums text-xs opacity-70">{count}</span>
+            </Link>
+          );
+        })}
       </div>
 
-      {/* Dropdown Content - Shows when expanded */}
-      {expanded && (
-        <div className="p-4 space-y-3 border-t bg-muted/20">
-          {/* Member ID */}
-          <div className="text-xs text-muted-foreground font-mono">
-            ID: {membership.Member.id}
-          </div>
-
-          {/* Plan Badge */}
-          <Badge variant="outline" className="w-full justify-center py-1.5 font-semibold">
-            {membership.Plan.name}
-          </Badge>
-
-          {/* Amount */}
-          <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-background border">
-            <span className="text-xs text-muted-foreground font-medium">Amount</span>
-            <span className="text-lg font-bold text-green-700 dark:text-green-400">
-              {formatCurrency(membership.amount)}
-            </span>
-          </div>
-
-          {/* Actions */}
-          <div className="space-y-2">
-            {draftMessage && (
-              <p className="text-xs p-2 rounded-md border bg-muted/50 whitespace-pre-wrap">
-                {draftMessage}
-              </p>
-            )}
-            <div className="flex gap-2">
-              <Button
-                onClick={loadDraft}
-                disabled={loadingDraft}
-                variant="secondary"
-                size="sm"
-                className="flex-1 font-semibold"
-              >
-                {loadingDraft ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  "Preview draft"
-                )}
-              </Button>
-              <Button
-                onClick={sendReminder}
-                disabled={sendingReminder || isQueued(`send-renewal-reminder:${membership.id}`)}
-                variant="outline"
-                size="sm"
-                className="flex-1 font-semibold"
-              >
-                {sendingReminder || isQueued(`send-renewal-reminder:${membership.id}`) ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    <Send className="h-4 w-4 mr-2" />
-                    Send
-                  </>
-                )}
-              </Button>
-            </div>
-
-            {/* WhatsApp Actions */}
-            <div className="grid grid-cols-3 gap-2">
-              <WhatsAppButton membership={membership} type="bill" label="Bill" />
-              <WhatsAppButton membership={membership} type="admission" label="Admission" />
-              <WhatsAppButton membership={membership} type="plan" label="Plan" />
-            </div>
-          </div>
-
-          {/* Reminder Result */}
-          {reminderResult && (
-            <div className={`text-xs p-2 rounded-lg border font-medium ${
-              reminderResult.success 
-                ? "bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800 text-green-900 dark:text-green-100" 
-                : "bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-800 text-red-900 dark:text-red-100"
-            }`}>
-              {reminderResult.success ? `✓ ${reminderResult.message}` : `✗ ${reminderResult.error}`}
+      <Card className="overflow-hidden py-0">
+        <CardHeader className="py-5">
+          <CardTitle>
+            {BUCKETS.find((entry) => entry.id === bucket)?.label}
+          </CardTitle>
+          <CardDescription>
+            {BUCKETS.find((entry) => entry.id === bucket)?.caption}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="px-0 pb-0">
+          {rows.length === 0 ? (
+            <p className="px-5 pb-8 text-[13px] text-muted-foreground">Nothing in this bucket.</p>
+          ) : (
+            <div className="overflow-x-auto border-t border-border">
+            <table className="w-full min-w-[44rem] text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                  <th className="px-5 py-2.5 font-medium">Member</th>
+                  <th className="px-3 py-2.5 font-medium">Plan</th>
+                  <th className="px-3 py-2.5 font-medium">Expiry</th>
+                  <th className="px-3 py-2.5 font-medium">Previous</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Amount</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Paid</th>
+                  <th className="px-3 py-2.5 font-medium">Status</th>
+                  <th className="px-5 py-2.5 text-right font-medium">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/70">
+                {rows.map((row) => {
+                  const paid = paidFor(row);
+                  const amount = Number(row.amount);
+                  const settled = paid + 0.01 >= amount;
+                  const previous = row.PreviousMembership?.Plan.name ?? "—";
+                  const days = daysBetween(today, row.endDate);
+                  return (
+                    <tr key={row.id} className="transition-colors hover:bg-muted/40">
+                      <td className="px-5 py-3">
+                        <Link
+                          href={`/dashboard/members/${row.Member.id}`}
+                          className="block font-medium hover:underline"
+                        >
+                          {row.Member.name}
+                        </Link>
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Phone className="h-3 w-3" aria-hidden />
+                          {row.Member.phone}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">{row.Plan.name}</td>
+                      <td className="whitespace-nowrap px-3 py-3">
+                        {formatDate(row.endDate)}
+                        <span className={cn("ml-1.5 text-xs", days <= 7 ? "text-warning" : "text-muted-foreground")}>
+                          {days < 0 ? `${Math.abs(days)}d ago` : `in ${days}d`}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-muted-foreground">{previous}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                        {formatCurrency(amount)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                        {formatCurrency(paid)}
+                      </td>
+                      <td className="px-3 py-3">
+                        <Badge variant={settled ? "success" : "warning"}>
+                          {settled ? "Paid" : "Balance"}
+                        </Badge>
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={`/dashboard/members/${row.Member.id}/renew`}>
+                            Renew
+                          </Link>
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
             </div>
           )}
-
-          {/* View Member Link */}
-          <Link
-            href={`/dashboard/members/${membership.memberId}`}
-            className="block text-center text-sm text-primary hover:underline font-medium py-2"
-          >
-            View Member Details →
-          </Link>
-        </div>
-      )}
+        </CardContent>
+      </Card>
     </div>
-  );
-}
-
-function WhatsAppButton({ membership, type, label }: { membership: Membership; type: "bill" | "admission" | "plan"; label?: string }) {
-  const [sending, setSending] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  const sendTemplate = async () => {
-    setSending(true);
-    setMsg(null);
-    try {
-      const phone = membership.Member?.phone?.replace(/\D/g, "") || "";
-      const name = membership.Member?.name || "Member";
-      const startDate = membership.startDate ?? membership.endDate;
-      const validFrom = formatDate(startDate);
-      const validTill = formatDate(membership.endDate);
-      const memberId = membership.Member?.id || membership.memberId;
-      const amount = Number(membership.amount) || 0;
-
-      const templateType = type === "bill" ? "renewal" : type === "admission" ? "admission" : "workout";
-
-      const payload: Record<string, unknown> = {
-        phoneNumber: phone,
-        templateType,
-        data: { name, phoneNumber: phone },
-      };
-
-      if (templateType === "renewal") {
-        payload.data = {
-          name,
-          amount,
-          paymentMethod: "UPI",
-          validFrom,
-          validTill,
-          phoneNumber: phone,
-        };
-      } else if (templateType === "admission") {
-        payload.data = {
-          name,
-          memberId,
-          program: `${membership.Plan.name}`,
-          validFrom,
-          validTill,
-          phoneNumber: phone,
-        };
-      } else {
-        payload.data = {
-          name,
-          validityPeriod: `${validFrom} - ${validTill}`,
-          startDate: validFrom,
-          phoneNumber: phone,
-        };
-      }
-
-      const res = await fetch("/api/whatsapp/send-template", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const result = await res.json();
-
-      if (result.success) {
-        setMsg({ ok: true, text: "Sent!" });
-        setTimeout(() => setMsg(null), 2000);
-      } else {
-        setMsg({ ok: false, text: result.error || "Failed" });
-      }
-    } catch (e) {
-      setMsg({ ok: false, text: "Error" });
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const icons = {
-    bill: Receipt,
-    admission: UserPlus,
-    plan: Dumbbell,
-  };
-
-  const Icon = icons[type];
-
-  return (
-    <Button
-      onClick={sendTemplate}
-      disabled={sending}
-      variant="outline"
-      size="sm"
-      className="flex-1"
-      title={`Send ${type}`}
-    >
-      {sending ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
-      ) : (
-        <>
-          <Icon className="h-4 w-4 mr-1" />
-          {label && <span className="text-xs">{label}</span>}
-        </>
-      )}
-    </Button>
   );
 }

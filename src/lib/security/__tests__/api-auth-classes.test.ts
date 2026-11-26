@@ -28,11 +28,17 @@ describe("api-auth-classes", () => {
     expect(bypassesSessionMiddleware(ApiAuthClass.PUBLIC)).toBe(true);
   });
 
-  it("classifies oauth and agent routes as OAUTH_BEARER", () => {
+  it("classifies oauth routes as OAUTH_BEARER", () => {
     expect(classifyRoute("/api/oauth/token")).toBe(ApiAuthClass.OAUTH_BEARER);
-    expect(classifyRoute("/api/agent/v1/tools/overdue")).toBe(ApiAuthClass.OAUTH_BEARER);
-    expect(classifyRoute("/api/mcp")).toBe(ApiAuthClass.OAUTH_BEARER);
     expect(bypassesSessionMiddleware(ApiAuthClass.OAUTH_BEARER)).toBe(true);
+  });
+
+  it("fails closed to SESSION for retired agent/MCP paths and unknown APIs", () => {
+    // The agent + MCP surfaces were removed; those paths must not stay in a
+    // token-bypass class. Anything unrecognised requires a session.
+    expect(classifyRoute("/api/agent/v1/tools/overdue")).toBe(ApiAuthClass.SESSION);
+    expect(classifyRoute("/api/mcp")).toBe(ApiAuthClass.SESSION);
+    expect(classifyRoute("/api/some/new/endpoint")).toBe(ApiAuthClass.SESSION);
   });
 
   it("classifies commercial pages on product host as SESSION (middleware redirects to marketing)", () => {

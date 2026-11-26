@@ -8,28 +8,28 @@ Designed to simplify everyday gym operations, Repwise provides a centralized pla
 
 ## Features
 
-- **Dashboard** — data-driven member counts, revenue, pending payments, attendance, expiring memberships, new registrations, birthdays and quick actions, with today / week / month / custom date filters.
-- **Members** — registration, profiles, photographs, search and filters, membership / payment / attendance history, archival with financial safeguards.
-- **Memberships** — configurable plans, renewals, expiry tracking and status badges.
-- **Attendance** — manual check-in, QR check-in, daily and monthly reports.
-- **Payments** — full and partial payments, payment history, receipts, methods and outstanding balances updated inside database transactions.
-- **Reports & Excel export** — live workbook generated from PostgreSQL with member, membership, payment, balance and birthday data. No stale exports.
-- **Backups** — timestamped PostgreSQL backups, retention policy, status panel and documented restore procedure.
+- **Dashboard** — Data-driven member counts, revenue, pending payments, attendance, expiring memberships, new registrations, birthdays and quick actions, with today / week / month / custom date filters.
+- **Members** — Registration, profiles, photographs, search and filters, membership / payment / attendance history, archival with financial safeguards.
+- **Memberships** — Configurable plans, renewals, expiry tracking and status badges.
+- **Attendance** — Manual check-in, QR check-in, daily and monthly reports.
+- **Payments** — Full and partial payments, payment history, receipts, methods and outstanding balances updated inside database transactions.
+- **Reports & Excel export** — Live workbook generated from PostgreSQL with member, membership, payment, balance and birthday data. No stale exports.
+- **Backups** — Timestamped PostgreSQL backups, retention policy, status panel and documented restore procedure.
 - **Security** — NextAuth sessions, bcrypt passwords, server-side RBAC, rate limits, security headers, audit logging and soft archival of financial records.
-- **Settings** — gym profile, currency (INR), plans, expiry warning period, staff accounts, backups and export.
-- **Responsive UI** — mobile-friendly interface designed for convenient access across desktop, tablet and mobile devices.
-- **Data integrity** — database transactions and safeguards to maintain consistent financial and membership records.
+- **Settings** — Gym profile, currency (INR), plans, expiry warning period, staff accounts, backups and export.
+- **Responsive UI** — Mobile-friendly interface designed for convenient access across desktop, tablet and mobile devices.
+- **Data integrity** — Database transactions and safeguards to maintain consistent financial and membership records.
 
 WhatsApp messaging and AI/MCP integrations are intentionally disabled/removed. The WhatsApp adapter code remains behind the `WHATSAPP_ENABLED` flag for future use.
 
 ## Technology Stack
 
 | Technology | Purpose |
-| --- | --- |
+|---|---|
 | Next.js 16 | Full-stack application framework |
-| React | User interface |
+| React 19 | User interface |
 | TypeScript | Type-safe development |
-| Prisma ORM | Database access and management |
+| Prisma ORM 6 | Database access and management |
 | PostgreSQL | Relational database |
 | NextAuth | Authentication and sessions |
 | bcrypt | Password hashing |
@@ -45,33 +45,69 @@ WhatsApp messaging and AI/MCP integrations are intentionally disabled/removed. T
 
 ## Quick Start
 
-Clone the repository:
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/hiteshponnappa17/repwise.git
 cd repwise
 ```
 
-Install dependencies and configure the environment:
+### 2. Install dependencies
+
+```bash
+npm ci
+```
+
+### 3. Configure environment variables
+
+Copy the example environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Set `DATABASE_URL`, `DIRECT_DATABASE_URL`, `NEXTAUTH_URL` and `NEXTAUTH_SECRET` in `.env`.
+Configure the following variables in `.env`:
 
-Install dependencies and initialize the database:
+- `DATABASE_URL`
+- `DIRECT_DATABASE_URL`
+- `NEXTAUTH_URL`
+- `NEXTAUTH_SECRET`
+
+Never commit actual environment secrets.
+
+### 4. Generate Prisma Client
 
 ```bash
-npm ci
 npx prisma generate
+```
+
+### 5. Initialize the database
+
+For a new local development database:
+
+```bash
+npx prisma migrate dev
+```
+
+For an existing database with committed migrations:
+
+```bash
 npx prisma migrate deploy
+```
+
+### 6. Start the development server
+
+```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open:
 
-Docker users can start a local PostgreSQL instance with:
+http://localhost:3000
+
+### Docker PostgreSQL
+
+Docker users can start the local PostgreSQL instance with:
 
 ```bash
 docker compose up -d postgres
@@ -79,31 +115,37 @@ docker compose up -d postgres
 
 ## Environment Variables
 
-Copy `.env.example` → `.env`.
+Copy `.env.example` to `.env`.
 
-Required:
+### Required variables
 
 | Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | PostgreSQL connection used by the app |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection used by the application |
 | `DIRECT_DATABASE_URL` | Direct connection for Prisma migrations |
-| `NEXTAUTH_URL` | Public app URL |
-| `NEXTAUTH_SECRET` | Session signing secret (`openssl rand -base64 32`) |
+| `NEXTAUTH_URL` | Public application URL |
+| `NEXTAUTH_SECRET` | Session signing secret |
 
-Backups:
+Generate a secure authentication secret:
 
-- `BACKUP_DIR` — separate backup storage directory.
-- `BACKUP_RETENTION_DAYS` — backup retention period.
-- `BACKUP_SCHEDULE_CRON` — backup scheduling configuration.
+```bash
+openssl rand -base64 32
+```
+
+### Backup variables
+
+- `BACKUP_DIR` — Separate backup storage directory.
+- `BACKUP_RETENTION_DAYS` — Backup retention period.
+- `BACKUP_SCHEDULE_CRON` — Backup scheduling configuration.
 - `PG_DUMP_BIN` — PostgreSQL dump executable.
 
-Export:
+### Export variable
 
-- `EXPORT_DIR` — optional export directory.
+- `EXPORT_DIR` — Optional export directory.
 
-Branding:
+### Branding variable
 
-- `NEXT_PUBLIC_APP_NAME` — application name (default `Repwise`).
+- `NEXT_PUBLIC_APP_NAME` — Application name (default `Repwise`).
 
 Never commit `.env` or production credentials.
 
@@ -148,28 +190,68 @@ Schedule the backup script on the host, for example:
 
 Full instructions, retention and restore verification:
 
-[docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
+`docs/BACKUP_RESTORE.md`
+
+## Prisma Compute Deployment
+
+Repwise includes Prisma Composer configuration for deployment on Prisma Compute while retaining Prisma ORM 6 compatibility.
+
+Deployment documentation:
+
+`docs/PRISMA_COMPUTE_DEPLOY.md`
+
+The deployment process covers:
+
+- Prisma Composer configuration.
+- Next.js standalone output.
+- Production environment variables and secrets.
+- Database connection configuration.
+- Prisma migrations.
+- Database backup and restoration.
+- Local verification before deployment.
+
+**Important:** Production must use a separately provisioned database. Never connect the production application to your local Docker PostgreSQL database.
+
+Database migrations must be reviewed and applied explicitly using the production migration procedure documented in the deployment guide.
 
 ## Validation
 
 Run the following commands before deployment:
 
+### TypeScript
+
 ```bash
 npm run typecheck
+```
+
+### ESLint
+
+```bash
 npm run lint
+```
+
+### Tests
+
+```bash
 npm test
+```
+
+### Production build
+
+```bash
 npm run build
 ```
 
 ## Documentation
 
 | Document | Purpose |
-| --- | --- |
-| [docs/REWISE.md](docs/REWISE.md) | What changed, removed, added, database and deployment |
-| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Backup and restoration runbook |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Local setup and development conventions |
-| [docs/SECURITY.md](docs/SECURITY.md) | Security posture |
-| [openapi/openapi.json](openapi/openapi.json) | HTTP API reference |
+|---|---|
+| `docs/REPWISE.md` | What changed, removed, added, database and deployment |
+| `docs/BACKUP_RESTORE.md` | Backup and restoration runbook |
+| `docs/DEVELOPMENT.md` | Local setup and development conventions |
+| `docs/SECURITY.md` | Security posture |
+| `docs/PRISMA_COMPUTE_DEPLOY.md` | Prisma Compute deployment guide |
+| `openapi/openapi.json` | HTTP API reference |
 
 ## Project Goals
 

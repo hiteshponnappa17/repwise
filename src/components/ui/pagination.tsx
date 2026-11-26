@@ -75,10 +75,10 @@ export function Pagination({
     <div className={`flex flex-col sm:flex-row items-center justify-between gap-4 ${className}`}>
       {/* Info text */}
       {totalItems && itemsPerPage && (
-        <div className="text-xs sm:text-sm text-muted-foreground font-medium">
-          Showing <span className="font-semibold text-foreground">{startItem}</span> to{" "}
-          <span className="font-semibold text-foreground">{endItem}</span> of{" "}
-          <span className="font-semibold text-foreground">{totalItems}</span> results
+        <div className="text-xs sm:text-[13px] text-muted-foreground">
+          Showing <span className="font-medium text-foreground tabular-nums">{startItem}</span>–{" "}
+          <span className="font-medium text-foreground tabular-nums">{endItem}</span> of{" "}
+          <span className="font-medium text-foreground tabular-nums">{totalItems}</span>
         </div>
       )}
 
@@ -88,7 +88,7 @@ export function Pagination({
         <button
           onClick={() => onPageChange(1)}
           disabled={currentPage === 1}
-          className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-background text-foreground hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="hidden sm:inline-flex items-center justify-center size-8 rounded-md border border-border bg-card text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           aria-label="First page"
         >
           <ChevronsLeft className="h-4 w-4" />
@@ -98,7 +98,7 @@ export function Pagination({
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-background text-foreground hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="inline-flex items-center justify-center size-8 rounded-md border border-border bg-card text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           aria-label="Previous page"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -123,11 +123,11 @@ export function Pagination({
                 key={pageNum}
                 onClick={() => onPageChange(pageNum)}
                 className={`
-                  inline-flex items-center justify-center w-8 h-8 rounded-lg text-sm font-medium transition-all
+                  inline-flex items-center justify-center size-8 rounded-md text-[13px] font-medium tabular-nums transition-colors
                   ${
                     isActive
-                      ? "bg-primary text-primary-foreground shadow-md hover:bg-primary/90"
-                      : "bg-background text-foreground border border-border hover:bg-muted"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-card text-foreground border border-border hover:bg-accent"
                   }
                 `}
                 aria-label={`Page ${pageNum}`}
@@ -143,7 +143,7 @@ export function Pagination({
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-background text-foreground hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="inline-flex items-center justify-center size-8 rounded-md border border-border bg-card text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           aria-label="Next page"
         >
           <ChevronRight className="h-4 w-4" />
@@ -153,7 +153,7 @@ export function Pagination({
         <button
           onClick={() => onPageChange(totalPages)}
           disabled={currentPage === totalPages}
-          className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-background text-foreground hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="hidden sm:inline-flex items-center justify-center size-8 rounded-md border border-border bg-card text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           aria-label="Last page"
         >
           <ChevronsRight className="h-4 w-4" />

@@ -2,7 +2,7 @@
 
 What this **public** repository includes and what is hosted separately.
 
-## In this repo (Rewise / `gymkhana`)
+## In this repo (Repwise / `gymkhana`)
 
 | Surface | Paths |
 |---------|--------|

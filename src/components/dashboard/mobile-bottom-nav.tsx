@@ -7,7 +7,7 @@ import {
   LayoutDashboard,
   Users,
   CreditCard,
-  ClipboardCheck,
+  Calendar,
   Menu,
   type LucideIcon,
 } from "lucide-react";
@@ -50,8 +50,8 @@ export function MobileBottomNav() {
   const tabs: Tab[] = React.useMemo(() => {
     const core: Tab[] = [
       { id: "members", label: "Members", href: "/dashboard/members", icon: Users },
-      { id: "payments", label: "Pay", href: "/dashboard/payments", icon: CreditCard },
-      { id: "attendance", label: "Attend", href: "/dashboard/attendance", icon: ClipboardCheck },
+      { id: "payments", label: "Payments", href: "/dashboard/payments", icon: CreditCard },
+      { id: "renewals", label: "Renewals", href: "/dashboard/renewals", icon: Calendar },
     ];
 
     if (staffLimited) return core;

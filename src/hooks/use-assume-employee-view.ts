@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
-export const ASSUME_EMPLOYEE_VIEW_STORAGE_KEY = "rewise_assume_employee_view";
+export const ASSUME_EMPLOYEE_VIEW_STORAGE_KEY = "repwise_assume_employee_view";
 
 function subscribe(onStoreChange: () => void) {
   if (typeof window === "undefined") return () => {};

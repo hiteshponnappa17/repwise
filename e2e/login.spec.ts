@@ -5,10 +5,10 @@ test.describe("Login page smoke", () => {
     await page.goto("/login", { waitUntil: "domcontentloaded" });
   });
 
-  test("shows Rewise sign-in shell", async ({ page }) => {
-    await expect(page).toHaveTitle(/Rewise/i);
+  test("shows Repwise sign-in shell", async ({ page }) => {
+    await expect(page).toHaveTitle(/Repwise/i);
     await expect(page.getByRole("heading", { name: /welcome back/i })).toBeVisible();
-    await expect(page.getByText(/sign in to your rewise account/i)).toBeVisible();
+    await expect(page.getByText(/sign in to your repwise account/i)).toBeVisible();
   });
 
   test("shows email or phone and password fields", async ({ page }) => {

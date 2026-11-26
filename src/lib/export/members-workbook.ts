@@ -69,9 +69,22 @@ function autoWidth(rows: (string | number)[][]): XLSX.ColInfo[] {
   return widths.map((wch) => ({ wch }));
 }
 
+/**
+ * Neutralises spreadsheet formula injection (CSV/Excel injection).
+ *
+ * Member names, notes, addresses and payment references are user controlled. A value such as
+ * `=HYPERLINK("http://evil","x")` or `+cmd|'/c calc'!A1` would execute when the export is opened.
+ * Prefixing with an apostrophe makes Excel/LibreOffice treat the cell as literal text.
+ */
+export function safeSpreadsheetCell(value: string | number): string | number {
+  if (typeof value !== "string" || value.length === 0) return value;
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 function sheet(rows: (string | number)[][]) {
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = autoWidth(rows);
+  const safeRows = rows.map((row) => row.map(safeSpreadsheetCell));
+  const ws = XLSX.utils.aoa_to_sheet(safeRows);
+  ws["!cols"] = autoWidth(safeRows);
   return ws;
 }
 

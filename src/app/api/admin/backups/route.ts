@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { ApiErrors } from "@/lib/api-handler";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
@@ -8,8 +9,12 @@ import {
   runDatabaseBackup,
 } from "@/lib/services/db-backup.service";
 import { logAction } from "@/lib/audit-logger";
+import { parseJsonBody } from "@/lib/security/parse-json-body";
 
 const logger = createLogger("api-admin-backups");
+
+/** Backup runs take no input; reject unexpected payloads instead of ignoring them. */
+const runBackupSchema = z.object({}).strict().nullish();
 
 /** GET /api/admin/backups — admin-only backup status and file list. */
 export async function GET(request: NextRequest) {
@@ -43,6 +48,9 @@ export async function POST(request: NextRequest) {
     return ApiErrors.forbidden("Admin access required");
   }
 
+  const parsed = await parseJsonBody(request, runBackupSchema);
+  if (!parsed.ok) return parsed.response;
+
   try {
     const status = await runDatabaseBackup();
     await logAction(
@@ -54,11 +62,9 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json({ success: true, status });
   } catch (error) {
+    // Log the detailed cause server-side only: pg_dump output can contain the database
+    // host, role names and file paths, which must never reach the client.
     logger.error("Manual backup failed", error as Error);
-    return ApiErrors.internal(
-      error instanceof Error
-        ? error.message
-        : "Backup failed. Check server logs.",
-    );
+    return ApiErrors.internal("Backup failed. Check server logs.");
   }
 }

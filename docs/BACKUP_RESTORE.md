@@ -1,6 +1,6 @@
 # Database backup and restore
 
-Rewise stores all operational data in PostgreSQL. The backup job uses `pg_dump`
+Repwise stores all operational data in PostgreSQL. The backup job uses `pg_dump`
 custom-format archives (compressed), writes them atomically and records status for
 the admin panel.
 
@@ -24,6 +24,7 @@ the admin panel.
 | `PG_RESTORE_BIN` | `pg_restore` | Path to pg_restore |
 | `PG_DUMP_CONTAINER` | empty | Run pg_dump inside this Docker container |
 | `PG_RESTORE_CONTAINER` | empty | Run pg_restore inside this Docker container |
+| `RESTORE_DATABASE_URL` | falls back to `DIRECT_DATABASE_URL`, then `DATABASE_URL` | Explicit restore target — always set this for drill/staging restores |
 
 ### Running without PostgreSQL client tools (Docker)
 
@@ -33,11 +34,18 @@ reach the `DATABASE_URL` host (use `localhost` when the database container
 publishes the port):
 
 ```bash
-PG_DUMP_CONTAINER=rewise-pg BACKUP_DIR=/mnt/rewise-backups npm run db:backup
-PG_RESTORE_CONTAINER=rewise-pg \
-  DATABASE_URL=postgresql://rewise:rewise@localhost:5432/rewise_restore \
-  npm run db:restore -- /mnt/rewise-backups/rewise-20260101-020000.dump
+PG_DUMP_CONTAINER=repwise-pg BACKUP_DIR=/mnt/repwise-backups npm run db:backup
+PG_RESTORE_CONTAINER=repwise-pg \
+  RESTORE_DATABASE_URL=postgresql://repwise:repwise@localhost:5432/repwise_restore \
+  npm run db:restore -- /mnt/repwise-backups/repwise-20260101-020000.dump
 ```
+
+> **Set `RESTORE_DATABASE_URL` for drills.** It takes precedence over
+> `DIRECT_DATABASE_URL`/`DATABASE_URL`, which the script otherwise reads from
+> `.env`. Before this was explicit, a drill that passed `DATABASE_URL` on the
+> command line still restored into the live database configured in `.env` and
+> reported success. The script now prints the sanitised target
+> (`host:port/database`) before restoring — check that line every time.
 
 In container mode the archive is streamed over stdin/stdout, so no host mount is
 required. This mode was verified against a local `postgres:16-alpine` container:
@@ -45,7 +53,7 @@ backup, restore into a scratch database and row-count comparison all succeeded.
 
 The directory contains:
 
-- `rewise-YYYYMMDD-HHMMSS.dump` — complete archives
+- `repwise-YYYYMMDD-HHMMSS.dump` — complete archives
 - `*.partial` — in-progress files (never treated as valid)
 - `status.json` — last run, last success, last error, file list
 - `backup.log` — timestamped run log
@@ -55,23 +63,23 @@ The directory contains:
 ### Linux/macOS (cron)
 
 ```cron
-0 2 * * * cd /srv/rewise && /usr/bin/node scripts/db-backup.mjs >> /var/log/rewise-backup.log 2>&1
+0 2 * * * cd /srv/repwise && /usr/bin/node scripts/db-backup.mjs >> /var/log/repwise-backup.log 2>&1
 ```
 
 ### systemd timer
 
 ```ini
-# /etc/systemd/system/rewise-backup.service
+# /etc/systemd/system/repwise-backup.service
 [Unit]
-Description=Rewise PostgreSQL backup
+Description=Repwise PostgreSQL backup
 [Service]
-WorkingDirectory=/srv/rewise
-EnvironmentFile=/srv/rewise/.env
+WorkingDirectory=/srv/repwise
+EnvironmentFile=/srv/repwise/.env
 ExecStart=/usr/bin/node scripts/db-backup.mjs
 
-# /etc/systemd/system/rewise-backup.timer
+# /etc/systemd/system/repwise-backup.timer
 [Unit]
-Description=Daily Rewise backup
+Description=Daily Repwise backup
 [Timer]
 OnCalendar=*-*-* 02:00:00
 Persistent=true
@@ -83,7 +91,7 @@ WantedBy=timers.target
 
 Program: `node`
 Arguments: `scripts\db-backup.mjs`
-Start in: `C:\path\to\rewise`
+Start in: `C:\path\to\repwise`
 
 ## Manual backup
 
@@ -102,7 +110,7 @@ A failed backup never affects member registration or payment transactions.
 
 Where the hosting provider supports PostgreSQL WAL archiving (managed Postgres,
 self-hosted with `archive_mode=on`), enable it at the database layer and follow the
-provider's PITR procedure. Rewise's dump-based backups complement PITR; they do not
+provider's PITR procedure. Repwise's dump-based backups complement PITR; they do not
 replace it.
 
 ## Restore procedure
@@ -112,16 +120,16 @@ replace it.
 3. Restore into a staging database first:
 
 ```bash
-createdb rewise_restore
-DATABASE_URL=postgresql://localhost/rewise_restore \
-  npm run db:restore -- /mnt/rewise-backups/rewise-20260101-020000.dump
+createdb repwise_restore
+DATABASE_URL=postgresql://localhost/repwise_restore \
+  npm run db:restore -- /mnt/repwise-backups/repwise-20260101-020000.dump
 ```
 
 4. Verify:
 
 ```bash
-psql postgresql://localhost/rewise_restore -c "select count(*) from \"Member\";"
-psql postgresql://localhost/rewise_restore -c "select count(*) from \"Payment\";"
+psql postgresql://localhost/repwise_restore -c "select count(*) from \"Member\";"
+psql postgresql://localhost/repwise_restore -c "select count(*) from \"Payment\";"
 ```
 
 5. Point a staging app instance at the restored database and sign in; check members,
@@ -129,7 +137,7 @@ psql postgresql://localhost/rewise_restore -c "select count(*) from \"Payment\";
 6. Restore production:
 
 ```bash
-npm run db:restore -- /mnt/rewise-backups/rewise-20260101-020000.dump
+npm run db:restore -- /mnt/repwise-backups/repwise-20260101-020000.dump
 npx prisma migrate deploy
 ```
 

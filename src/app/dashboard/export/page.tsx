@@ -13,6 +13,7 @@ import { CheckboxInput } from "@/components/ui/checkbox-input";
 import { SelectNative } from "@/components/ui/select-native";
 import { formatDate } from "@/lib/utils";
 import { swrFetcher } from "@/lib/swr/fetcher";
+import { BusinessExportPanel } from "@/components/dashboard/export/business-export-panel";
 
 type MemberRow = {
   id: string;
@@ -107,7 +108,7 @@ export default function ExportDataPage() {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `rewise-members-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      anchor.download = `repwise-members-${new Date().toISOString().slice(0, 10)}.xlsx`;
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (error) {
@@ -118,22 +119,24 @@ export default function ExportDataPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       <DashboardPageHeader
         title="Export data"
-        description="Download the latest member, membership and payment records as an Excel workbook."
+        description="Download members, payments, expenses, renewals, leads and trainers as Excel workbooks."
         actions={
           <Button variant="outline" onClick={() => mutate()}>
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="size-4" aria-hidden />
             Refresh list
           </Button>
         }
       />
 
+      <BusinessExportPanel />
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5" />
+            <FileSpreadsheet className="size-4 text-muted-foreground" aria-hidden />
             Filters
           </CardTitle>
           <CardDescription>

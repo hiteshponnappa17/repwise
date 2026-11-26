@@ -7,24 +7,15 @@ import {
   CreditCard,
   Calendar,
   Settings,
-  UserPlus,
-  DollarSign,
+  Receipt,
   FileText,
-  Dumbbell,
-  Trophy,
-  ClipboardCheck,
   BarChart3,
-  AlertCircle,
-  Store,
-  CalendarDays,
   Target,
-  Pill,
-  ListTodo,
   Download,
+  UserRound,
 } from "lucide-react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
-import { usePathname } from "next/navigation"
 
 import { APP_NAME, APP_TAGLINE } from "@/lib/site-config"
 import { NavMain } from "@/components/nav-main"
@@ -40,9 +31,14 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarSeparator,
 } from "@/components/ui/sidebar"
 
+/**
+ * Five fixed groups: Overview, Membership management, Financial management,
+ * Reports, System. Anything that is not core gym operations (attendance,
+ * workouts, challenges, tasks, employees, supplements, marketplace, classes)
+ * has no entry point here — those modules were removed from the app.
+ */
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: session } = useSession()
   const isAdmin = session?.user?.role === "ADMIN"
@@ -50,170 +46,95 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const staffView = assumeEmployee && isAdmin
   const counts = useSidebarCounts()
 
-  const navGroups = [
-    ...(staffView
-      ? [
-          {
-            label: "Staff",
-            items: [
-              { title: "Members", url: "/dashboard/members", icon: Users },
-              { title: "Payments", url: "/dashboard/payments", icon: CreditCard },
-              { title: "Attendance", url: "/dashboard/attendance", icon: ClipboardCheck },
-            ],
-          },
-        ]
-      : [
-    {
-      label: "Overview",
-      items: [
+  const navGroups = staffView
+    ? [
         {
-          title: "Dashboard",
-          url: "/dashboard",
-          icon: LayoutDashboard,
+          label: "Membership management",
+          items: [
+            { title: "Members", url: "/dashboard/members", icon: Users },
+            { title: "Renewals", url: "/dashboard/renewals", icon: Calendar },
+          ],
         },
         {
-          title: "Analytics",
-          url: "/dashboard/analytics",
-          icon: BarChart3,
+          label: "Financial management",
+          items: [
+            { title: "Payments", url: "/dashboard/payments", icon: CreditCard },
+            { title: "Bills & receipts", url: "/dashboard/bills", icon: FileText },
+          ],
         },
-      ],
-    },
-    {
-      label: "Management",
-      items: [
+      ]
+    : [
         {
-          title: "Members",
-          url: "/dashboard/members",
-          icon: Users,
-          badge: counts.members.count,
-          badge2: counts.members.activeMembers,
-          badgeColor: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
+          label: "Overview",
+          items: [{ title: "Dashboard", url: "/dashboard", icon: LayoutDashboard }],
         },
         {
-          title: "Leads",
-          url: "/dashboard/leads",
-          icon: Target,
+          label: "Membership management",
+          items: [
+            {
+              title: "Members",
+              url: "/dashboard/members",
+              icon: Users,
+              badge: counts.members.count,
+              badge2: counts.members.activeMembers,
+            },
+            { title: "Trainers", url: "/dashboard/trainers", icon: UserRound },
+            { title: "Leads", url: "/dashboard/leads", icon: Target },
+            {
+              title: "Renewals",
+              url: "/dashboard/renewals",
+              icon: Calendar,
+              badge: counts.renewals,
+            },
+          ],
         },
         {
-          title: "Payments",
-          url: "/dashboard/payments",
-          icon: CreditCard,
-          badge: counts.payments.count,
-          badge2: counts.payments.totalAmount > 0 ? `₹${Math.round(counts.payments.totalAmount / 1000)}k` : undefined,
-          badgeColor: "bg-green-500/10 text-green-700 dark:text-green-400",
+          label: "Financial management",
+          items: [
+            {
+              title: "Payments",
+              url: "/dashboard/payments",
+              icon: CreditCard,
+              badge: counts.payments.count,
+              badge2:
+                counts.payments.totalAmount > 0
+                  ? `₹${Math.round(counts.payments.totalAmount / 1000)}k`
+                  : undefined,
+            },
+            { title: "Expenses", url: "/dashboard/expenses", icon: Receipt },
+            { title: "Bills & receipts", url: "/dashboard/bills", icon: FileText },
+          ],
         },
         {
-          title: "Bills & Receipts",
-          url: "/dashboard/bills",
-          icon: FileText,
+          label: "Reports",
+          items: [
+            { title: "Analytics", url: "/dashboard/analytics", icon: BarChart3 },
+            { title: "Export data", url: "/dashboard/export", icon: Download },
+          ],
         },
-        {
-          title: "Supplements (GST)",
-          url: "/dashboard/supplements",
-          icon: Pill,
-        },
-        {
-          title: "Salaries & Expenses",
-          url: "/dashboard/finances",
-          icon: DollarSign,
-        },
-        {
-          title: "Renewals",
-          url: "/dashboard/renewals",
-          icon: Calendar,
-          badge: counts.renewals,
-          badgeColor: "bg-orange-500/10 text-orange-700 dark:text-orange-400",
-        },
-        {
-          title: "Overdue Tracking",
-          url: "/dashboard/overdue",
-          icon: AlertCircle,
-          badge: counts.overdue,
-          badgeColor: "bg-red-500/10 text-red-700 dark:text-red-400",
-        },
-        {
-          title: "Export data",
-          url: "/dashboard/export",
-          icon: Download,
-        },
-        {
-          title: "Classes",
-          url: "/dashboard/classes",
-          icon: CalendarDays,
-        },
-        {
-          title: "Marketplace",
-          url: "/dashboard/marketplace",
-          icon: Store,
-        },
-      ],
-    },
-    {
-      label: "Fitness",
-      items: [
-        {
-          title: "Attendance",
-          url: "/dashboard/attendance",
-          icon: ClipboardCheck,
-        },
-        {
-          title: "Workouts",
-          url: "/dashboard/workouts",
-          icon: Dumbbell,
-        },
-        {
-          title: "Challenges",
-          url: "/dashboard/challenges",
-          icon: Trophy,
-        },
-      ],
-    },
-    ...(isAdmin && !staffView ? [{
-      label: "Admin",
-      items: [
-        {
-          title: "Tasks",
-          url: "/dashboard/tasks",
-          icon: ListTodo,
-          badge: counts.adminTasks,
-          badgeColor: "bg-violet-500/10 text-violet-700 dark:text-violet-400",
-        },
-        {
-          title: "Employees",
-          url: "/dashboard/employees",
-          icon: UserPlus,
-        },
-        {
-          title: "Trainers",
-          url: "/dashboard/trainers",
-          icon: Dumbbell,
-        },
-      ],
-    }] : []),
-    ...(isAdmin && !staffView
-      ? [
-          {
-            label: "Settings",
-            items: [
+        ...(isAdmin
+          ? [
               {
-                title: "Settings",
-                url: "/dashboard/settings",
-                icon: Settings,
+                label: "System",
                 items: [
-                  { title: "Team & access", url: "/dashboard/settings?tab=users" },
-                  { title: "Notifications", url: "/dashboard/settings?tab=notifications" },
-                  { title: "Session", url: "/dashboard/settings?tab=session" },
-                  { title: "Plans & pricing", url: "/dashboard/settings?tab=plans" },
-                  { title: "Backups", url: "/dashboard/settings?tab=backups" },
-                  { title: "Action logs", url: "/dashboard/settings?tab=logs" },
+                  {
+                    title: "Settings",
+                    url: "/dashboard/settings",
+                    icon: Settings,
+                    items: [
+                      { title: "Gym profile", url: "/dashboard/settings?tab=gym" },
+                      { title: "Plans & fees", url: "/dashboard/settings?tab=plans" },
+                      { title: "Receipts", url: "/dashboard/settings?tab=receipts" },
+                      { title: "Team & access", url: "/dashboard/settings?tab=users" },
+                      { title: "Backups", url: "/dashboard/settings?tab=backups" },
+                      { title: "Action logs", url: "/dashboard/settings?tab=logs" },
+                    ],
+                  },
                 ],
               },
-            ],
-          },
-        ]
-      : []),
-    ]),
-  ]
+            ]
+          : []),
+      ]
 
   const user = {
     name: session?.user?.name || "User",
@@ -222,33 +143,52 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }
 
   return (
-    <Sidebar {...props} className="border-r-2 border-sidebar-border">
-      <SidebarHeader className="border-b border-sidebar-border">
+    <Sidebar {...props} className="border-r border-sidebar-border">
+      <SidebarHeader className="pt-3">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
+            <SidebarMenuButton size="lg" asChild className="hover:bg-transparent">
               <Link href="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <span className="text-lg">💪</span>
-                </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{APP_NAME}</span>
-                  <span className="truncate text-xs">{APP_TAGLINE}</span>
-                </div>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-primary text-sidebar-primary-foreground shadow-xs">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden
+                    className="size-5"
+                  >
+                    <path
+                      d="M4 9.5 9.5 4l10.5 10.5L14.5 20 4 9.5Z"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="m8.5 12.5 3 3M12 9l3 3"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
+                <span className="grid flex-1 text-left leading-tight">
+                  <span className="truncate text-[15px] font-semibold tracking-tight text-sidebar-foreground">
+                    {APP_NAME}
+                  </span>
+                  <span className="truncate text-[11px] text-sidebar-foreground/50">
+                    {APP_TAGLINE}
+                  </span>
+                </span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>
-        {navGroups.map((group, idx) => (
-          <React.Fragment key={group.label}>
-            {idx > 0 && <SidebarSeparator className="my-2" />}
-            <NavMain label={group.label} items={group.items} />
-          </React.Fragment>
+      <SidebarContent className="gap-0 pt-2">
+        {navGroups.map((group) => (
+          <NavMain key={group.label} label={group.label} items={group.items} />
         ))}
       </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border space-y-2">
+      <SidebarFooter className="border-t border-sidebar-border/70 py-3">
         <NavUser user={user} />
       </SidebarFooter>
     </Sidebar>

@@ -5,6 +5,9 @@
 
 generator client {
   provider = "prisma-client-js"
+  // "native" keeps local Windows/macOS development working; the Linux engine is
+  // what the Prisma Compute service loads at runtime (Bun on Debian, OpenSSL 3).
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {
@@ -933,8 +936,13 @@ enum ChallengeType {
 enum ExpenseCategory {
   RENT
   UTILITIES
+  ELECTRICITY
+  WATER
+  TRAINER_SALARY
   EQUIPMENT
   MAINTENANCE
+  CLEANING
+  REPAIRS
   MARKETING
   SUPPLIES
   INSURANCE

@@ -50,6 +50,21 @@ function isFeatureRouteDisabled(pathname: string): boolean {
   return false;
 }
 
+/**
+ * Auth.js names the session cookie `__Secure-authjs.session-token` when its base URL is
+ * HTTPS and salts the JWT with that name; over plain HTTP it uses
+ * `authjs.session-token`. `getToken` defaults to the non-secure name only, so a build
+ * served over HTTPS would never find the cookie and every protected route would bounce
+ * to /login with a valid session. Read the name the request actually carries and verify
+ * that one cookie: decoding both names (as this did before) verified and rejected the same
+ * JWT twice on every navigation, and the token is still signature-checked either way.
+ */
+async function readSessionToken(request: NextRequest) {
+  const secret = readEnvVar("NEXTAUTH_SECRET");
+  const secureCookie = request.cookies.has("__Secure-authjs.session-token");
+  return getToken({ req: request, secret, secureCookie });
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -74,10 +89,7 @@ export async function middleware(request: NextRequest) {
     return withSecurityHeaders(NextResponse.next());
   }
 
-  const token = await getToken({
-    req: request,
-    secret: readEnvVar("NEXTAUTH_SECRET"),
-  });
+  const token = await readSessionToken(request);
 
   if (!token) {
     if (pathname.startsWith("/api/")) {

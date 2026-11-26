@@ -24,7 +24,7 @@ function getLimiter(tier: Tier): Ratelimit {
         token: process.env.UPSTASH_REDIS_REST_TOKEN!,
       }),
       limiter: Ratelimit.slidingWindow(cfg.requests, cfg.window),
-      prefix: `rewise:${tier}`,
+      prefix: `repwise:${tier}`,
     });
     limiters.set(tier, limiter);
   }

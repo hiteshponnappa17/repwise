@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Rewise API",
+    "title": "Repwise API",
     "version": "1.0.0",
     "description": "Generated from App Router route files + agent tool registry (GYM-OS-C-006)"
   },
@@ -90,6 +90,34 @@
         ]
       }
     },
+    "/admin/backups": {
+      "get": {
+        "summary": "GET /admin/backups",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /admin/backups",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/admin/fix-stale-overdue": {
       "post": {
         "summary": "POST /admin/fix-stale-overdue",
@@ -136,66 +164,6 @@
     "/admin/wa-log": {
       "get": {
         "summary": "GET /admin/wa-log",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/agent/v1/health": {
-      "get": {
-        "summary": "GET /agent/v1/health",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/agent/v1/tools/{name}": {
-      "post": {
-        "summary": "POST /agent/v1/tools/{name}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/agent/v1/tools/overdue": {
-      "get": {
-        "summary": "GET /agent/v1/tools/overdue",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/agents/profiles": {
-      "get": {
-        "summary": "GET /agents/profiles",
         "responses": {
           "200": {
             "description": "OK"
@@ -342,36 +310,6 @@
       },
       "patch": {
         "summary": "PATCH /approvals",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/assistant/config": {
-      "get": {
-        "summary": "GET /assistant/config",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/assistant": {
-      "post": {
-        "summary": "POST /assistant",
         "responses": {
           "200": {
             "description": "OK"
@@ -543,6 +481,49 @@
         ]
       }
     },
+    "/bills": {
+      "get": {
+        "summary": "GET /bills",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /bills",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/bills/templates": {
+      "get": {
+        "summary": "GET /bills/templates",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/bills/{id}/allocate": {
       "post": {
         "summary": "POST /bills/{id}/allocate",
@@ -616,64 +597,6 @@
         ]
       }
     },
-    "/bills": {
-      "get": {
-        "summary": "GET /bills",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /bills",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/bills/templates": {
-      "get": {
-        "summary": "GET /bills/templates",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/campaigns/{id}/send": {
-      "post": {
-        "summary": "POST /campaigns/{id}/send",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
     "/campaigns/probe": {
       "post": {
         "summary": "POST /campaigns/probe",
@@ -705,6 +628,21 @@
       },
       "post": {
         "summary": "POST /campaigns",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/campaigns/{id}/send": {
+      "post": {
+        "summary": "POST /campaigns/{id}/send",
         "responses": {
           "200": {
             "description": "OK"
@@ -812,34 +750,6 @@
         ]
       }
     },
-    "/classes/{id}/bookings": {
-      "get": {
-        "summary": "GET /classes/{id}/bookings",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /classes/{id}/bookings",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
     "/classes": {
       "get": {
         "summary": "GET /classes",
@@ -856,6 +766,34 @@
       },
       "post": {
         "summary": "POST /classes",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/classes/{id}/bookings": {
+      "get": {
+        "summary": "GET /classes/{id}/bookings",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /classes/{id}/bookings",
         "responses": {
           "200": {
             "description": "OK"
@@ -896,21 +834,6 @@
         ]
       }
     },
-    "/commerce/invoices/{id}": {
-      "get": {
-        "summary": "GET /commerce/invoices/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
     "/commerce/invoices": {
       "get": {
         "summary": "GET /commerce/invoices",
@@ -939,6 +862,21 @@
         ]
       }
     },
+    "/commerce/invoices/{id}": {
+      "get": {
+        "summary": "GET /commerce/invoices/{id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/commerce/order-lines": {
       "get": {
         "summary": "GET /commerce/order-lines",
@@ -955,6 +893,34 @@
       },
       "post": {
         "summary": "POST /commerce/order-lines",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/commerce/products": {
+      "get": {
+        "summary": "GET /commerce/products",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /commerce/products",
         "responses": {
           "200": {
             "description": "OK"
@@ -998,34 +964,6 @@
     "/commerce/products/{id}": {
       "patch": {
         "summary": "PATCH /commerce/products/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/commerce/products": {
-      "get": {
-        "summary": "GET /commerce/products",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /commerce/products",
         "responses": {
           "200": {
             "description": "OK"
@@ -1128,21 +1066,6 @@
         "security": []
       }
     },
-    "/custom-analytics/{slug}/run": {
-      "get": {
-        "summary": "GET /custom-analytics/{slug}/run",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
     "/custom-analytics": {
       "get": {
         "summary": "GET /custom-analytics",
@@ -1171,22 +1094,9 @@
         ]
       }
     },
-    "/custom-entities/{id}/records": {
+    "/custom-analytics/{slug}/run": {
       "get": {
-        "summary": "GET /custom-entities/{id}/records",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /custom-entities/{id}/records",
+        "summary": "GET /custom-analytics/{slug}/run",
         "responses": {
           "200": {
             "description": "OK"
@@ -1215,6 +1125,34 @@
       },
       "post": {
         "summary": "POST /custom-entities",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/custom-entities/{id}/records": {
+      "get": {
+        "summary": "GET /custom-entities/{id}/records",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /custom-entities/{id}/records",
         "responses": {
           "200": {
             "description": "OK"
@@ -1287,6 +1225,34 @@
         ]
       }
     },
+    "/expenses": {
+      "get": {
+        "summary": "GET /expenses",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /expenses",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/expenses/{id}/mark-paid": {
       "post": {
         "summary": "POST /expenses/{id}/mark-paid",
@@ -1330,37 +1296,9 @@
         ]
       }
     },
-    "/expenses": {
+    "/export/members": {
       "get": {
-        "summary": "GET /expenses",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /expenses",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/free-trial-visits/{id}": {
-      "delete": {
-        "summary": "DELETE /free-trial-visits/{id}",
+        "summary": "GET /export/members",
         "responses": {
           "200": {
             "description": "OK"
@@ -1389,6 +1327,21 @@
       },
       "post": {
         "summary": "POST /free-trial-visits",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/free-trial-visits/{id}": {
+      "delete": {
+        "summary": "DELETE /free-trial-visits/{id}",
         "responses": {
           "200": {
             "description": "OK"
@@ -1573,6 +1526,64 @@
         ]
       }
     },
+    "/leads/follow-up": {
+      "get": {
+        "summary": "GET /leads/follow-up",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/leads/inbound": {
+      "post": {
+        "summary": "POST /leads/inbound",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/leads": {
+      "get": {
+        "summary": "GET /leads",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /leads",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/leads/{id}/book-trial": {
       "post": {
         "summary": "POST /leads/{id}/book-trial",
@@ -1644,79 +1655,6 @@
         ]
       }
     },
-    "/leads/follow-up": {
-      "get": {
-        "summary": "GET /leads/follow-up",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/leads/inbound": {
-      "post": {
-        "summary": "POST /leads/inbound",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/leads": {
-      "get": {
-        "summary": "GET /leads",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /leads",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/marketplace/{slug}": {
-      "patch": {
-        "summary": "PATCH /marketplace/{slug}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
     "/marketplace": {
       "get": {
         "summary": "GET /marketplace",
@@ -1732,35 +1670,9 @@
         ]
       }
     },
-    "/mcp": {
-      "get": {
-        "summary": "GET /mcp",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /mcp",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "summary": "DELETE /mcp",
+    "/marketplace/{slug}": {
+      "patch": {
+        "summary": "PATCH /marketplace/{slug}",
         "responses": {
           "200": {
             "description": "OK"
@@ -1803,6 +1715,21 @@
         ]
       }
     },
+    "/member/supplements": {
+      "get": {
+        "summary": "GET /member/supplements",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/member/supplements/{productId}/reference": {
       "get": {
         "summary": "GET /member/supplements/{productId}/reference",
@@ -1818,9 +1745,82 @@
         ]
       }
     },
-    "/member/supplements": {
+    "/members/fix-date": {
+      "post": {
+        "summary": "POST /members/fix-date",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/members/fix-expiry": {
+      "post": {
+        "summary": "POST /members/fix-expiry",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/members/photo/generate": {
+      "post": {
+        "summary": "POST /members/photo/generate",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/members/photo": {
+      "post": {
+        "summary": "POST /members/photo",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/members": {
       "get": {
-        "summary": "GET /member/supplements",
+        "summary": "GET /members",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /members",
         "responses": {
           "200": {
             "description": "OK"
@@ -1920,94 +1920,6 @@
       },
       "delete": {
         "summary": "DELETE /members/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/members/fix-date": {
-      "post": {
-        "summary": "POST /members/fix-date",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/members/fix-expiry": {
-      "post": {
-        "summary": "POST /members/fix-expiry",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/members/photo/generate": {
-      "post": {
-        "summary": "POST /members/photo/generate",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/members/photo": {
-      "post": {
-        "summary": "POST /members/photo",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/members": {
-      "get": {
-        "summary": "GET /members",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /members",
         "responses": {
           "200": {
             "description": "OK"
@@ -2151,34 +2063,6 @@
         ]
       }
     },
-    "/overdue/{id}": {
-      "patch": {
-        "summary": "PATCH /overdue/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "summary": "DELETE /overdue/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
     "/overdue/detect": {
       "post": {
         "summary": "POST /overdue/detect",
@@ -2224,9 +2108,9 @@
         ]
       }
     },
-    "/payments/{id}": {
+    "/overdue/{id}": {
       "patch": {
-        "summary": "PATCH /payments/{id}",
+        "summary": "PATCH /overdue/{id}",
         "responses": {
           "200": {
             "description": "OK"
@@ -2239,22 +2123,7 @@
         ]
       },
       "delete": {
-        "summary": "DELETE /payments/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/payments/{id}/send-bill": {
-      "post": {
-        "summary": "POST /payments/{id}/send-bill",
+        "summary": "DELETE /overdue/{id}",
         "responses": {
           "200": {
             "description": "OK"
@@ -2441,9 +2310,9 @@
         ]
       }
     },
-    "/plans/{id}": {
-      "put": {
-        "summary": "PUT /plans/{id}",
+    "/payments/{id}": {
+      "patch": {
+        "summary": "PATCH /payments/{id}",
         "responses": {
           "200": {
             "description": "OK"
@@ -2456,7 +2325,22 @@
         ]
       },
       "delete": {
-        "summary": "DELETE /plans/{id}",
+        "summary": "DELETE /payments/{id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/payments/{id}/send-bill": {
+      "post": {
+        "summary": "POST /payments/{id}/send-bill",
         "responses": {
           "200": {
             "description": "OK"
@@ -2485,6 +2369,34 @@
       },
       "post": {
         "summary": "POST /plans",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/plans/{id}": {
+      "put": {
+        "summary": "PUT /plans/{id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "DELETE /plans/{id}",
         "responses": {
           "200": {
             "description": "OK"
@@ -2688,34 +2600,6 @@
         ]
       }
     },
-    "/salaries/{id}": {
-      "put": {
-        "summary": "PUT /salaries/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "summary": "DELETE /salaries/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
     "/salaries": {
       "get": {
         "summary": "GET /salaries",
@@ -2744,6 +2628,34 @@
         ]
       }
     },
+    "/salaries/{id}": {
+      "put": {
+        "summary": "PUT /salaries/{id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "DELETE /salaries/{id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/services": {
       "get": {
         "summary": "GET /services",
@@ -2760,94 +2672,6 @@
       },
       "post": {
         "summary": "POST /services",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/settings/agent-clients/{clientId}": {
-      "delete": {
-        "summary": "DELETE /settings/agent-clients/{clientId}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/settings/agent-clients/{clientId}/token": {
-      "post": {
-        "summary": "POST /settings/agent-clients/{clientId}/token",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/settings/agent-clients/connect": {
-      "post": {
-        "summary": "POST /settings/agent-clients/connect",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/settings/agent-clients": {
-      "get": {
-        "summary": "GET /settings/agent-clients",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /settings/agent-clients",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/settings/agent-clients/test": {
-      "post": {
-        "summary": "POST /settings/agent-clients/test",
         "responses": {
           "200": {
             "description": "OK"
@@ -3084,6 +2908,34 @@
         ]
       }
     },
+    "/users": {
+      "get": {
+        "summary": "GET /users",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /users",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/users/{id}": {
       "get": {
         "summary": "GET /users/{id}",
@@ -3113,34 +2965,6 @@
       },
       "delete": {
         "summary": "DELETE /users/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
-    "/users": {
-      "get": {
-        "summary": "GET /users",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "post": {
-        "summary": "POST /users",
         "responses": {
           "200": {
             "description": "OK"
@@ -3342,34 +3166,6 @@
         ]
       }
     },
-    "/whatsapp/templates/{id}": {
-      "patch": {
-        "summary": "PATCH /whatsapp/templates/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "summary": "DELETE /whatsapp/templates/{id}",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
-      }
-    },
     "/whatsapp/templates": {
       "get": {
         "summary": "GET /whatsapp/templates",
@@ -3386,6 +3182,34 @@
       },
       "post": {
         "summary": "POST /whatsapp/templates",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/whatsapp/templates/{id}": {
+      "patch": {
+        "summary": "PATCH /whatsapp/templates/{id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "DELETE /whatsapp/templates/{id}",
         "responses": {
           "200": {
             "description": "OK"

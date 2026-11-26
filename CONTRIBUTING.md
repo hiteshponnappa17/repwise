@@ -1,6 +1,6 @@
-# Contributing to Rewise
+# Contributing to Repwise
 
-Thank you for your interest in Rewise. Contributions are welcome under the [Apache License 2.0](LICENSE).
+Thank you for your interest in Repwise. Contributions are welcome under the [Apache License 2.0](LICENSE).
 
 ## Before you start
 

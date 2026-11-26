@@ -142,7 +142,7 @@ export const registerBackgroundSync = async (tag: string) => {
 export const cacheAPIData = async (url: string, data: any) => {
   if ('caches' in window) {
     try {
-      const cache = await caches.open('rewise-api-cache');
+      const cache = await caches.open('repwise-api-cache');
       const response = new Response(JSON.stringify(data), {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -160,7 +160,7 @@ export const cacheAPIData = async (url: string, data: any) => {
 export const getCachedAPIData = async (url: string) => {
   if ('caches' in window) {
     try {
-      const cache = await caches.open('rewise-api-cache');
+      const cache = await caches.open('repwise-api-cache');
       const response = await cache.match(url);
       if (response) {
         return await response.json();

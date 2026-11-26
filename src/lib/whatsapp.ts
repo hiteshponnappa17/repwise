@@ -61,7 +61,7 @@ class WhatsAppService {
 
     const bb = new Browserbase({ apiKey });
     const contextId =
-      process.env.BROWSERBASE_WHATSAPP_CONTEXT_ID?.trim() || "rewise-whatsapp";
+      process.env.BROWSERBASE_WHATSAPP_CONTEXT_ID?.trim() || "repwise-whatsapp";
 
     const session = await bb.sessions.create({
       ...(process.env.BROWSERBASE_PROJECT_ID?.trim()

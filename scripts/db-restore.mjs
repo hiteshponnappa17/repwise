@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Restore a Rewise PostgreSQL backup.
+ * Restore a Repwise PostgreSQL backup.
  *
  * Usage:
- *   npm run db:restore -- ./data/backups/rewise-20260101-020000.dump
+ *   npm run db:restore -- ./data/backups/repwise-20260101-020000.dump
  *
  * Requires pg_restore on PATH. This OVERWRITES objects in the target database;
  * take a fresh backup first. Restore into a staging database to verify a dump.
@@ -26,14 +26,32 @@ if (!fs.existsSync(dumpPath)) {
   process.exit(1);
 }
 
+/**
+ * Target precedence: RESTORE_DATABASE_URL (explicit, used for drills) wins over the project
+ * URLs. Without this, `.env`'s DIRECT_DATABASE_URL silently redirected drill restores into the
+ * live database — the drill reported success while restoring the wrong target.
+ */
 const databaseUrl =
-  process.env.DIRECT_DATABASE_URL || process.env.DATABASE_URL || "";
+  process.env.RESTORE_DATABASE_URL ||
+  process.env.DIRECT_DATABASE_URL ||
+  process.env.DATABASE_URL ||
+  "";
 if (!databaseUrl) {
   console.error("DATABASE_URL is not configured");
   process.exit(1);
 }
 
-console.log("Restoring into the database from DATABASE_URL.");
+/** Host/database only — never print credentials. */
+function describeTarget(url) {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.hostname}:${parsed.port || "5432"}${parsed.pathname}`;
+  } catch {
+    return "(unparseable DATABASE_URL)";
+  }
+}
+
+console.log(`Restoring into ${describeTarget(databaseUrl)}.`);
 console.log("This replaces objects in the target database. Ctrl+C to cancel.");
 console.log("Restoring:", dumpPath);
 

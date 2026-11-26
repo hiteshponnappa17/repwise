@@ -2,5 +2,5 @@
 export const DEFAULT_DEMO_ACCOUNT_ID = "a0000000-0000-4000-8000-000000000001";
 export const DEFAULT_DEMO_GYM_ID = "b0000000-0000-4000-8000-000000000001";
 
-export const GYM_COOKIE_NAME = "rewise_active_gym";
+export const GYM_COOKIE_NAME = "repwise_active_gym";
 export const GYM_HEADER_NAME = "x-gym-id";

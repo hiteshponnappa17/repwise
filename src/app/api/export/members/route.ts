@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
       { gymId, memberCount, filters },
     );
 
-    const fileName = `rewise-members-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const fileName = `repwise-members-${new Date().toISOString().slice(0, 10)}.xlsx`;
     return new NextResponse(new Uint8Array(workbook), {
       headers: {
         "Content-Type":

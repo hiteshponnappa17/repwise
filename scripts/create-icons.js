@@ -9,7 +9,7 @@ const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
 
-// Rewise brand color (deep teal-green).
+// Repwise brand color (deep teal-green).
 const BRAND = { r: 0x0f, g: 0x6e, b: 0x56 };
 
 const CRC_TABLE = (() => {

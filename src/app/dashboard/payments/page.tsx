@@ -210,8 +210,12 @@ export default function PaymentsPage() {
   params.append("includeStats", "false");
   const paymentsUrl = `/api/payments?${params}`;
 
+  // Cached-first: a revisit inside the dedupe window paints from cache without a request;
+  // after it, cached rows paint immediately and revalidate in the background. Every mutation
+  // on this page calls fetchPayments() directly, so recorded money still shows at once.
   const { data, isLoading, error, mutate: fetchPayments } = useSWR<any>(paymentsUrl, swrFetcher, {
-    revalidateOnMount: true,
+    dedupingInterval: 15000,
+    keepPreviousData: true,
   });
 
   useEffect(() => {
@@ -247,52 +251,48 @@ export default function PaymentsPage() {
 
   if (error) {
     return (
-      <div className="space-y-6">
+      <div className="page-stack">
         <DashboardPageHeader
           title="Payments"
-          description="Track and manage all payment transactions"
+          description="Every transaction recorded at the desk."
         />
-        <div className="bg-red-50 border border-red-200 rounded-2xl p-8 text-center">
-          <div className="flex justify-center mb-4">
-            <div className="bg-red-100 rounded-full p-4">
-              <AlertCircle className="h-8 w-8 text-red-600" />
-            </div>
-          </div>
-          <h3 className="text-lg font-semibold text-red-900 mb-2">Failed to load payments</h3>
-          <p className="text-sm text-red-700 mb-6">
-            {error instanceof Error ? error.message : "An error occurred while fetching payments"}
-          </p>
-          <Button
-            type="button"
-            onClick={() => fetchPayments()}
-            className="inline-flex items-center gap-2 bg-red-600 text-white px-6 py-3 rounded-xl hover:bg-red-700 transition-colors font-semibold"
-          >
-            <RefreshCw className="h-5 w-5" />
-            Retry
-          </Button>
-        </div>
+        <Card>
+          <CardContent className="py-10 text-center">
+            <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-destructive/10">
+              <AlertCircle className="size-5 text-destructive" aria-hidden />
+            </span>
+            <h2 className="mt-3 text-[15px] font-semibold">Could not load payments</h2>
+            <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
+              {error instanceof Error ? error.message : "An error occurred while fetching payments"}
+            </p>
+            <Button type="button" onClick={() => fetchPayments()} className="mt-4">
+              <RefreshCw className="size-4" aria-hidden />
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   const getStatusBadge = (status: PaymentStatus) => {
     const styles = {
-      COMPLETED: "bg-green-100 text-green-800 border-green-200",
-      PENDING: "bg-yellow-100 text-yellow-800 border-yellow-200",
-      FAILED: "bg-red-100 text-red-800 border-red-200",
-      REFUNDED: "bg-muted text-foreground border-border",
+      COMPLETED: "bg-success/10 text-success border-success/25",
+      PENDING: "bg-warning/10 text-warning border-warning/30",
+      FAILED: "bg-destructive/10 text-destructive border-destructive/25",
+      REFUNDED: "bg-muted text-muted-foreground border-border",
     };
     return styles[status] || styles.COMPLETED;
   };
 
   const getMethodBadge = (method: PaymentMethod) => {
     const styles: Record<string, string> = {
-      UPI: "bg-blue-100 text-blue-800 border-blue-200",
-      CASH: "bg-green-100 text-green-800 border-green-200",
-      MIXED: "bg-teal-100 text-teal-800 border-teal-200",
-      CARD: "bg-purple-100 text-purple-800 border-purple-200",
-      BANK_TRANSFER: "bg-indigo-100 text-indigo-800 border-indigo-200",
-      OTHER: "bg-muted text-foreground border-border",
+      UPI: "bg-info/10 text-info border-info/25",
+      CASH: "bg-success/10 text-success border-success/25",
+      MIXED: "bg-accent text-accent-foreground border-border",
+      CARD: "bg-primary/10 text-primary border-primary/25",
+      BANK_TRANSFER: "bg-info/10 text-info border-info/25",
+      OTHER: "bg-muted text-muted-foreground border-border",
     };
     return styles[method] || styles.OTHER;
   };
@@ -383,38 +383,38 @@ export default function PaymentsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="page-stack">
       <DashboardPageHeader
         title="Payments"
-        description="View and manage all payment transactions"
+        description="Every transaction recorded at the desk, with method, tags and receipt."
         actions={
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <CheckboxInput
               checked={autoRefresh}
               onChange={(e) => setAutoRefresh(e.target.checked)}
-              className="rounded border-input text-blue-600 focus:ring-2 focus:ring-ring cursor-pointer"
+              className="rounded border-input"
             />
-            <span>Auto</span>
+            <span>Auto refresh</span>
           </label>
           <DashboardQuickEntryButton open={showQuickEntry} onOpenChange={setShowQuickEntry} />
           {session?.user?.role === "ADMIN" && (
             <Button
               type="button"
+              variant="outline"
               onClick={() => setShowWhatsAppImport(true)}
-              className="inline-flex items-center gap-1.5 bg-green-600 text-white px-3 py-2 rounded-lg hover:bg-green-700 transition-all text-sm font-medium"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
+              <MessageCircle className="size-4" aria-hidden />
               WhatsApp
             </Button>
           )}
           <Button
             type="button"
+            variant="outline"
             onClick={fetchPayments}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition-all disabled:opacity-50 text-sm font-medium"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            <RefreshCw className={isLoading ? "size-4 animate-spin" : "size-4"} aria-hidden />
             Refresh
           </Button>
         </div>
@@ -433,48 +433,45 @@ export default function PaymentsPage() {
       />
 
       {/* Filters */}
-      <div className="bg-card rounded-lg shadow-md p-3 border border-border min-w-0 overflow-hidden">
-        <div className="flex items-center justify-between mb-2">
+      <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="bg-primary rounded-lg p-1.5">
-              <Filter className="h-4 w-4 text-primary-foreground" />
-            </div>
-            <h3 className="text-sm font-bold text-card-foreground">Filters</h3>
-            {hasActiveFilters && (
-              <span className="inline-flex items-center gap-1 bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold">
-                Active
-              </span>
-            )}
+            <Filter className="size-4 text-muted-foreground" aria-hidden />
+            <h2 className="text-[13px] font-medium text-foreground">Filters</h2>
+            {hasActiveFilters && <Badge variant="secondary">Active</Badge>}
           </div>
           {hasActiveFilters && (
             <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={clearFilters}
-              className="inline-flex items-center gap-1 sm:gap-2 text-xs sm:text-sm font-medium text-muted-foreground hover:text-card-foreground transition-colors"
+              className="text-muted-foreground"
             >
-              <X className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <X className="size-3.5" aria-hidden />
               Clear
             </Button>
           )}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 min-w-0">
-          <div className="sm:col-span-2 lg:col-span-2 min-w-0">
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="min-w-0 sm:col-span-2 lg:col-span-2">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
-                type="text"
-                placeholder="Search..."
+                type="search"
+                placeholder="Search member, phone or reference"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                onKeyPress={(e) => e.key === "Enter" && handleSearch()}
-                className="w-full min-w-0 pl-9 pr-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium"
+                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                aria-label="Search payments"
+                className="pl-9"
               />
             </div>
           </div>
           <SelectNative
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as PaymentStatus | "")}
-            className="min-w-0 px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium cursor-pointer"
+            className="cursor-pointer"
           >
             <option value="">All Status</option>
             <option value="COMPLETED">Completed</option>
@@ -485,7 +482,7 @@ export default function PaymentsPage() {
           <SelectNative
             value={methodFilter}
             onChange={(e) => setMethodFilter(e.target.value as PaymentMethod | "")}
-            className="min-w-0 px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium cursor-pointer"
+            className="cursor-pointer"
           >
             <option value="">All Methods</option>
             <option value="UPI">UPI</option>
@@ -497,46 +494,46 @@ export default function PaymentsPage() {
           <Button
             type="button"
             onClick={handleSearch}
-            className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-blue-700 text-white px-3 py-2 text-sm rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all font-semibold"
+            className="w-full sm:w-auto"
           >
             Search
           </Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">
-              Start Date
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              Start date
             </label>
             <Input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium"
+              className="w-full"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">
-              End Date
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              End date
             </label>
             <Input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium"
+              className="w-full"
             />
           </div>
         </div>
       </div>
 
       {/* Payments Table */}
-      <div className="bg-card rounded-lg shadow-md border border-border overflow-hidden">
-        <div className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 border-b border-border bg-muted/30">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="border-b border-border px-5 py-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <h3 className="text-sm sm:text-base font-bold text-card-foreground">
-              Payment Transactions
-            </h3>
+            <h2 className="text-[15px] font-semibold tracking-tight">
+              Transactions
+            </h2>
             {!isLoading && Array.isArray(payments) && payments.length > 0 && (
-              <span className="text-xs sm:text-sm font-semibold text-card-foreground">
+              <span className="text-[13px] tabular-nums text-muted-foreground">
                 {payments.length} {payments.length === 1 ? 'payment' : 'payments'}
               </span>
             )}
@@ -545,26 +542,22 @@ export default function PaymentsPage() {
         
         {isLoading ? (
           <div className="p-16 text-center">
-            <Loader2 className="h-8 w-8 text-blue-600 animate-spin mx-auto mb-4" />
-            <p className="text-muted-foreground font-medium">Loading payments...</p>
+            <Loader2 className="mx-auto mb-4 size-6 animate-spin text-muted-foreground" />
+            <p className="text-[13px] text-muted-foreground">Loading payments…</p>
           </div>
         ) : !Array.isArray(payments) || payments.length === 0 ? (
           <div className="p-16 text-center">
-            <div className="bg-muted rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
-              <Search className="h-8 w-8 text-muted-foreground" />
-            </div>
-            <p className="text-foreground font-semibold text-lg mb-2">No payments found</p>
-            <p className="text-muted-foreground text-sm">
+            <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-muted">
+              <Search className="size-5 text-muted-foreground" aria-hidden />
+            </span>
+            <p className="mb-1 text-[15px] font-semibold">No payments found</p>
+            <p className="text-[13px] text-muted-foreground">
               {hasActiveFilters 
                 ? "Try adjusting your filters to see more results"
-                : "No payment records available"}
+                : "Payments appear here once the desk records them"}
             </p>
             {hasActiveFilters && (
-              <Button
-                type="button"
-                onClick={clearFilters}
-                className="mt-4 text-blue-600 hover:text-blue-700 font-medium text-sm"
-              >
+              <Button type="button" variant="outline" onClick={clearFilters} className="mt-4">
                 Clear filters
               </Button>
             )}
@@ -572,19 +565,19 @@ export default function PaymentsPage() {
         ) : (
           <>
           {/* Mobile card layout */}
-          <div className="sm:hidden divide-y divide-border">
+          <div className="divide-y divide-border sm:hidden">
             {Array.isArray(payments) && payments.map((payment) => {
               const paymentAmount = parseFloat(payment.amount);
               const paymentDetails = parsePaymentNotes(payment.notes, paymentAmount);
               return (
-                <div key={payment.id} className="p-4 bg-card hover:bg-muted/30 transition-colors">
+                <div key={payment.id} className="bg-card p-4 transition-colors hover:bg-muted/30">
                   <div className="flex justify-between items-start gap-2">
                     <div>
                       <div className="font-semibold text-foreground">{payment.Member.name}</div>
                       <div className="text-xs text-muted-foreground">{payment.Member.phone}</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-bold text-green-600">{formatCurrency(payment.amount)}</div>
+                      <div className="figure text-[15px] font-semibold">{formatCurrency(payment.amount)}</div>
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold border ${getStatusBadge(payment.status)}`}>
                         {payment.status}
                       </span>
@@ -604,35 +597,35 @@ export default function PaymentsPage() {
           {/* Desktop table */}
           <div className="hidden sm:block overflow-x-auto">
             <table className="min-w-full divide-y divide-border">
-              <thead className="bg-muted">
+              <thead className="bg-muted/40">
                 <tr>
-                  <th className="px-3 sm:px-4 lg:px-6 py-3 text-left text-[10px] sm:text-xs font-bold text-foreground uppercase tracking-wider">
-                    Date & Time
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                    Date
                   </th>
-                  <th className="px-3 sm:px-4 lg:px-6 py-3 text-left text-[10px] sm:text-xs font-bold text-foreground uppercase tracking-wider">Member</th>
-                  <th className="px-3 sm:px-4 lg:px-6 py-3 text-left text-[10px] sm:text-xs font-bold text-foreground uppercase tracking-wider">Amount</th>
-                  <th className="px-3 sm:px-4 lg:px-6 py-3 text-left text-[10px] sm:text-xs font-bold text-foreground uppercase tracking-wider hidden md:table-cell">Method</th>
-                  <th className="px-3 sm:px-4 lg:px-6 py-3 text-left text-[10px] sm:text-xs font-bold text-foreground uppercase tracking-wider hidden sm:table-cell">Tags</th>
-                  <th className="px-3 sm:px-4 lg:px-6 py-3 text-left text-[10px] sm:text-xs font-bold text-foreground uppercase tracking-wider hidden xl:table-cell">Reference</th>
-                  <th className="px-3 sm:px-4 lg:px-6 py-3 text-left text-[10px] sm:text-xs font-bold text-foreground uppercase tracking-wider hidden xl:table-cell">Received By</th>
-                  <th className="px-3 sm:px-4 lg:px-6 py-3 text-left text-[10px] sm:text-xs font-bold text-foreground uppercase tracking-wider">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Member</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Amount</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden md:table-cell">Method</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden sm:table-cell">Tags</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden xl:table-cell">Reference</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden xl:table-cell">Received By</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
                   {session?.user?.role === "ADMIN" && (
-                    <th className="px-3 sm:px-4 lg:px-6 py-3 text-left text-[10px] sm:text-xs font-bold text-foreground uppercase tracking-wider">Actions</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
                   )}
                 </tr>
               </thead>
-              <tbody className="bg-card divide-y divide-border">
+              <tbody className="divide-y divide-border/70 bg-card">
                 {Array.isArray(payments) && payments.map((payment) => {
                   const paymentAmount = parseFloat(payment.amount);
                   const paymentDetails = parsePaymentNotes(payment.notes, paymentAmount);
                   return (
                     <tr key={payment.id} className="hover:bg-muted/50 transition-colors">
-                      <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <div className="text-xs sm:text-sm font-semibold text-foreground">
                           {formatDate(payment.receivedAt)}
                         </div>
                       </td>
-                      <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <div className="text-sm font-semibold text-foreground">
                           {payment.Member.name}
                         </div>
@@ -640,41 +633,43 @@ export default function PaymentsPage() {
                           {payment.Member.phone}
                         </div>
                       </td>
-                      <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap">
-                        <div className="text-xs sm:text-sm font-bold text-green-600">
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="figure text-[13px] font-semibold">
                           {formatCurrency(payment.amount)}
                         </div>
                       </td>
-                      <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap hidden md:table-cell">
+                      <td className="px-4 py-3 whitespace-nowrap hidden md:table-cell">
                         <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-bold leading-5 border ${getMethodBadge(payment.method)}`}>
                           {payment.method}
                         </span>
                       </td>
-                      <td className="px-3 sm:px-4 lg:px-6 py-3 hidden sm:table-cell">
+                      <td className="px-4 py-3 hidden sm:table-cell">
                         <PaymentTagsCell payment={payment} paymentDetails={paymentDetails} onUpdate={() => fetchPayments()} />
                       </td>
-                      <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap hidden xl:table-cell">
+                      <td className="px-4 py-3 whitespace-nowrap hidden xl:table-cell">
                         <div className="text-xs sm:text-sm text-muted-foreground font-medium">
                           {payment.reference || <span className="text-muted-foreground">—</span>}
                         </div>
                       </td>
-                      <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap hidden xl:table-cell">
+                      <td className="px-4 py-3 whitespace-nowrap hidden xl:table-cell">
                         <div className="text-xs sm:text-sm text-muted-foreground font-medium">
                           {payment.User.name}
                         </div>
                       </td>
-                      <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-bold leading-5 border ${getStatusBadge(payment.status)}`}>
                           {payment.status}
                         </span>
                       </td>
                       {session?.user?.role === "ADMIN" && (
-                        <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <Button
                             type="button"
                             onClick={() => handleDeletePayment(payment.id, payment.Member.name)}
                             disabled={isQueued(`delete-payment:${payment.id}`)}
-                            className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-muted-foreground hover:text-destructive"
                             title="Delete payment"
                           >
                             {deletingPaymentId === payment.id || isQueued(`delete-payment:${payment.id}`) ? (
@@ -697,12 +692,12 @@ export default function PaymentsPage() {
 
       {/* WhatsApp Import Modal */}
       {showWhatsAppImport && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-card rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto text-foreground border border-border">
-            <div className="sticky top-0 bg-card border-b border-border px-6 py-4 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
-                <MessageCircle className="h-5 w-5 text-green-600" />
-                Import from WhatsApp Group
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card text-foreground shadow-lg">
+            <div className="sticky top-0 flex items-center justify-between border-b border-border bg-card px-6 py-4">
+              <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                <MessageCircle className="size-5 text-success" aria-hidden />
+                Import from WhatsApp
               </h2>
               <Button
                 type="button"
@@ -726,7 +721,7 @@ export default function PaymentsPage() {
                 onChange={(e) => setWhatsAppMessages(e.target.value)}
                 placeholder="Guriya Chowdhury 800/- upi renewal&#10;John Doe 750 cash new&#10;..."
                 rows={8}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 text-foreground bg-background font-mono text-sm"
+                className="w-full font-mono text-[13px]"
               />
               {whatsAppImportResult && (
                 <div className={`p-4 rounded-xl text-sm ${whatsAppImportResult.error ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800"}`}>
@@ -755,7 +750,7 @@ export default function PaymentsPage() {
                     setWhatsAppMessages("");
                     setWhatsAppImportResult(null);
                   }}
-                  className="px-4 py-2 border border-border rounded-xl text-foreground hover:bg-muted"
+                  variant="outline"
                 >
                   Cancel
                 </Button>
@@ -763,7 +758,7 @@ export default function PaymentsPage() {
                   type="button"
                   onClick={handleWhatsAppImport}
                   disabled={whatsAppImportLoading || !whatsAppMessages.trim()}
-                  className="inline-flex items-center gap-2 bg-green-600 text-white px-5 py-2.5 rounded-xl hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+
                 >
                   {whatsAppImportLoading && <Loader2 className="h-4 w-4 animate-spin" />}
                   Import to Database

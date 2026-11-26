@@ -13,8 +13,8 @@ test.describe("Dashboard smoke", () => {
     await expect(page.getByRole("heading", { name: /^dashboard$/i })).toBeVisible();
   });
 
-  test("shows Rewise branding and admin header", async ({ page }) => {
-    await expect(page.getByText(/rewise/i).first()).toBeVisible();
+  test("shows Repwise branding and admin header", async ({ page }) => {
+    await expect(page.getByText(/repwise/i).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: /welcome,/i })).toBeVisible();
     await expect(page.getByText("Administrator", { exact: true })).toBeVisible();
   });
