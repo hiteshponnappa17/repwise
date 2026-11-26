@@ -102,8 +102,9 @@ npm run dev
 ```
 
 Open:
+demo of the full working website
 
-http://localhost:3000
+https://rcojm017n1s2zy7u0dfbaaiu.sin.prisma.build/login
 
 ### Docker PostgreSQL
 
